@@ -14,19 +14,30 @@ IDENTITY=$1
 PROFILE=$2
 PROJECT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 APP_DIR="$PROJECT_DIR/dist/Print To PDF.app"
-ZIP_PATH="$PROJECT_DIR/dist/Print To PDF-macOS.zip"
+PACKAGE_NAME="Print To PDF-macOS"
+ZIP_PATH="$PROJECT_DIR/dist/$PACKAGE_NAME.zip"
+STAGING_DIR=""
+
+create_zip() {
+    STAGING_DIR=$(mktemp -d "$PROJECT_DIR/dist/.print-to-pdf-release-XXXXXX")
+    mkdir "$STAGING_DIR/$PACKAGE_NAME"
+    ditto "$APP_DIR" "$STAGING_DIR/$PACKAGE_NAME/Print To PDF.app"
+    rm -f "$ZIP_PATH"
+    ditto -c -k --keepParent "$STAGING_DIR/$PACKAGE_NAME" "$ZIP_PATH"
+    rm -rf "$STAGING_DIR"
+    STAGING_DIR=""
+}
+trap 'if [ -n "$STAGING_DIR" ]; then rm -rf "$STAGING_DIR"; fi' EXIT HUP INT TERM
 
 codesign --force --deep --options runtime --timestamp \
     --entitlements "$PROJECT_DIR/entitlements.plist" \
     --sign "$IDENTITY" "$APP_DIR"
 codesign --verify --deep --strict --verbose=2 "$APP_DIR"
 
-cd "$PROJECT_DIR/dist"
-ditto -c -k --keepParent "Print To PDF.app" "$ZIP_PATH"
+create_zip
 xcrun notarytool submit "$ZIP_PATH" --keychain-profile "$PROFILE" --wait
 xcrun stapler staple "$APP_DIR"
 xcrun stapler validate "$APP_DIR"
 
-rm -f "$ZIP_PATH"
-ditto -c -k --keepParent "Print To PDF.app" "$ZIP_PATH"
+create_zip
 printf 'Signed, notarized, and stapled package: %s\n' "$ZIP_PATH"

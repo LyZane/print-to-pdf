@@ -114,7 +114,7 @@ python3 -m venv .venv
 3. 用 `xcrun notarytool store-credentials` 预先保存 notarytool keychain profile。
 4. 确保 `dist/Print To PDF.app` 是要发布的已测试版本。
 
-脚本使用 hardened runtime、时间戳和 `entitlements.plist` 重新签名，验证签名后生成 ZIP、等待 Apple 公证、对 App staple 并再次生成最终 `dist/Print To PDF-macOS.zip`。普通 `build.sh` 产物只是 ad hoc 签名，不得描述为 Developer ID 签名或已通过 Apple 公证。
+脚本使用 hardened runtime、时间戳和 `entitlements.plist` 重新签名，验证签名后生成 ZIP、等待 Apple 公证、对 App staple 并再次生成最终 `dist/Print To PDF-macOS.zip`。ZIP 内使用与 ZIP 同名的顶层文件夹包裹 App，避免解压后文件散落；版本化 ZIP 也应遵循这一结构。普通 `build.sh` 产物只是 ad hoc 签名，不得描述为 Developer ID 签名或已通过 Apple 公证。
 
 ## 代码风格与同步约定
 
