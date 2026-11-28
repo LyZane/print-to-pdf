@@ -68,7 +68,7 @@ trap - EXIT HUP INT TERM
 
 lpadmin -p "$PRINTER_NAME" \
     -D "Print To PDF" \
-    -L "$SPOOL_ROOT" \
+    -L "保存目录由 Print To PDF App 设置" \
     -v "printtopdf:" \
     -P "$SOURCE_PPD" \
     -o printer-is-shared=false \

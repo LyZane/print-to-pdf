@@ -5,8 +5,8 @@
 网页、文档、图片、表格……只要 Mac 能打印，就能交给 Print To PDF。文件全程保存在你的电脑上，不需要上传，也不需要联网。
 
 <p align="center">
-  <a href="https://github.com/LyZane/print-to-pdf/raw/refs/heads/main/dist/Print-To-PDF-v1.0.0-macOS.zip">
-    <img src="https://img.shields.io/badge/下载%20Print%20To%20PDF-v1.0.0%20for%20macOS-2563EB?style=for-the-badge&logo=apple&logoColor=white" alt="下载 Print To PDF v1.0.0 for macOS">
+  <a href="https://github.com/LyZane/print-to-pdf/raw/refs/heads/main/dist/Print-To-PDF-v1.0.1-macOS.zip">
+    <img src="https://img.shields.io/badge/下载%20Print%20To%20PDF-v1.0.1%20for%20macOS-2563EB?style=for-the-badge&logo=apple&logoColor=white" alt="下载 Print To PDF v1.0.1 for macOS">
   </a>
 </p>
 
@@ -35,6 +35,8 @@
 PDF 会自动保存，并在“访达”中打开所在文件夹、选中文件，无需另存为或寻找输出位置。
 
 默认保存到桌面的 **PrintToPDF** 文件夹。你也可以在 Print To PDF 主窗口中点击 **“选择文件夹…”**，换成自己常用的位置。
+
+系统设置中的打印机“位置”仅显示 **“保存目录由 Print To PDF App 设置”**，实际保存位置以 App 主窗口为准。从旧版本升级后，请重新点击 **“安装虚拟打印机”** 更新此说明。
 
 ## 常见问题
 

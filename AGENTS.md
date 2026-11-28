@@ -8,7 +8,7 @@ Print To PDF 是一个 macOS 虚拟打印机应用：用户在任意 App 的打�
 - 可执行文件：同时包含 `arm64` 和 `x86_64` 的通用二进制。
 - 应用技术：Swift 5、SwiftUI、AppKit、Foundation、UserNotifications；原生 App 不依赖第三方 Swift 包。
 - 打印技术：macOS CUPS、POSIX shell 后端和 PPD。
-- 当前版本：`Info.plist` 中为 1.0.0（build 1），Bundle ID 为 `com.printtopdf.app`。
+- 当前版本：`Info.plist` 中为 1.0.1（build 2），Bundle ID 为 `com.printtopdf.app`。
 - App 以 accessory/菜单栏模式运行；关闭主窗口不会退出，菜单栏助手继续处理任务。
 
 项目没有 `Package.swift`、Xcode 工程、`pyproject.toml` 或 `package.json`。Python 开发依赖及版本记录在 `requirements-dev.txt`，项目专用 `.venv` 由 `.gitignore` 排除，不提交或打包。构建入口是根目录的 `build.sh`，不要假定存在 SwiftPM 或 Xcode 工程构建流程。
@@ -23,7 +23,7 @@ Print To PDF 是一个 macOS 虚拟打印机应用：用户在任意 App 的打�
 - `Sources/LoginItemManager.swift`：写入或删除 `~/Library/LaunchAgents/com.printtopdf.app.plist`，以 `--background` 参数注册下次登录启动；不会立即重复启动当前 App。
 - `Resources/printtopdf`：CUPS backend。处理发现模式、文件或标准输入、PDF 头校验、文件名清理、安全临时文件和原子重命名；每次任务还写入不含标题的隐藏诊断事件。
 - `Resources/printtopdf.ppd`：CUPS 打印机描述。纸张范围为 Letter、Legal、Tabloid、A0–A5，默认 A4；`application/pdf` 使用 `gziptoany` 直通；通过 `APPrinterIconPath` 使用 `/Library/Printers/Icons/Print To PDF.icns` 作为系统打印机图标。
-- `Resources/install.sh`：以 root 安装 backend 和 App 图标、创建中转根目录、注册并启用 `Print_To_PDF` 打印机。
+- `Resources/install.sh`：以 root 安装 backend 和 App 图标、创建中转根目录、注册并启用 `Print_To_PDF` 打印机；系统打印机“位置”固定显示“保存目录由 Print To PDF App 设置”，不展示中转目录或实际输出目录。
 - `Resources/uninstall.sh`：以 root 删除本项目的打印机、backend 和自定义打印机图标，不删除已保存 PDF。
 - `Tests/test_backend.py`：后端和 PPD 的 Python 集成测试，使用临时目录，不安装真实打印机。
 - `Assets/icon.svg`：方形应用图标源图，无外部留白和预绘制圆角。
@@ -81,7 +81,7 @@ python3 -m venv .venv
 .venv/bin/python Tests/test_backend.py
 ```
 
-原生自检覆盖 PDF 移动、字节不变、重名处理、反馈模板分段、收件地址、隐私路径替换和默认输出路径。Python 测试覆盖 PPD 校验、自定义打印机图标声明及 ICNS 格式、CUPS filter 直通、发现模式、文件/标准输入、默认用户交接路径、双页 A3 横向内容、文件名清理、非 PDF 拒绝、临时文件清理及成功/失败诊断事件。当前没有 GUI 自动化测试，也没有自动执行真实安装、系统打印、邮件分享或卸载的测试。
+原生自检覆盖 PDF 移动、字节不变、重名处理、反馈模板分段、收件地址、隐私路径替换和默认输出路径。Python 测试覆盖安装脚本中的打印机位置说明、PPD 校验、自定义打印机图标声明及 ICNS 格式、CUPS filter 直通、发现模式、文件/标准输入、默认用户交接路径、双页 A3 横向内容、文件名清理、非 PDF 拒绝、临时文件清理及成功/失败诊断事件。当前没有 GUI 自动化测试，也没有自动执行真实安装、系统打印、邮件分享或卸载的测试。
 
 重新生成图标（会覆盖现有图标产物）：
 
