@@ -139,7 +139,7 @@ struct MainView: View {
             }
 
             Divider()
-            Text("使用方法：在任意 App 的打印窗口中选择“Print To PDF”。关闭此窗口后，可点击菜单栏打印机图标重新打开，后台仍会自动处理打印任务。")
+            Text("使用方法：在任意 App 的打印窗口中选择“Print To PDF”。")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
