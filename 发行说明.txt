@@ -1,0 +1,33 @@
+Print To PDF 发行说明
+====================
+
+应用结构
+--------
+Print To PDF.app 是完整产品，虚拟打印机后端、PPD、App 图标、安装和卸载组件均已内置。
+安装时会把 App 图标注册为系统打印机图标；从旧版本升级时，重新点击“安装虚拟打印机”即可更新。
+接收者不需要安装命令行工具、Python 或其他依赖。
+系统要求为 macOS 13+，可执行文件包含 arm64 和 x86_64 两种架构。
+
+正式发布前
+----------
+1. 将 com.printtopdf.app 改为你自己控制的反向域名 Bundle ID，并同步修改 LoginItemManager.label。
+2. 准备 Apple Developer Program 的 Developer ID Application 证书。
+3. 使用 xcrun notarytool store-credentials 保存公证凭据。
+4. 执行：
+   ./sign_release.sh "Developer ID Application: Your Name (TEAMID)" "notary-profile"
+5. 在未安装开发证书的另一台 Mac 上验证首次打开、安装、打印、后台归档和卸载。
+
+当前本地包
+----------
+当前 ZIP 内只有 Print To PDF.app，使用 ad hoc 签名，便于本机安装和测试。
+ad hoc 签名不等于 Apple 公证，其他 Mac 首次打开可能需要右键选择“打开”。
+不要把当前本地包描述为已经通过 Apple 公证。
+
+隐私、反馈与文件交接
+------------------
+应用自身不联网。用户点击“功能建议”或“故障反馈”后，应用才会请求系统邮件 App 创建发往 lyzane.it@gmail.com 的邮件，不会自动发送。反馈窗口支持预览、复制和导出诊断报告；无法创建附件时提供手动复制/导出兜底。
+应用日志写入 ~/Library/Application Support/Print To PDF/Diagnostics/，当前日志达到 512 KiB 后轮转，仅保留当前和前一份日志。后端把每次打印的任务号、阶段、结果、输入来源和 PDF 字节数写入用户中转目录中的隐藏诊断事件，不记录文档标题；生成报告时最多保留最近 30 条，并清理超过 30 天的事件。
+诊断报告包含系统、应用、CUPS、权限及近期错误，不包含 PDF 内容，会隐去用户目录、中转目录和用户名；错误信息仍可能含有文档名，用户发送前应检查。
+打印后端把 PDF 原子写入 /Users/Shared/Print To PDF/<用户名>。首次启动默认使用桌面上的 PrintToPDF 文件夹，用户也可以选择其他目录。用户态 App 再将文件移动到保存目录，并通过 Finder Apple Events 自动打开 Finder 选中最终保存的 PDF；一次归档多个文件时选中最后一个。首次定位可能请求 Finder 自动化授权，拒绝授权不影响 PDF 保存。
+后端优先把文件所有者设为提交打印的用户；无权限时会设置为可读，以便 App 完成交接。
+不要在中转目录中手工存放敏感文件。

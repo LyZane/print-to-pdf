@@ -1,0 +1,140 @@
+#!/bin/sh
+# Print To PDF - CUPS backend for macOS
+# Saves PDF jobs atomically to a per-user handoff directory.
+
+PATH=/usr/bin:/bin:/usr/sbin:/sbin
+export PATH
+umask 077
+
+if [ "$#" -eq 0 ]; then
+    echo 'direct printtopdf: "Print To PDF" "Save print jobs as PDF files"'
+    exit 0
+fi
+
+if [ "$#" -lt 5 ]; then
+    echo "ERROR: printtopdf expects: job-id user title copies options [file]" >&2
+    exit 1
+fi
+
+job_id=$1
+print_user=$2
+job_title=$3
+input_file=${6:-}
+
+if ! id "$print_user" >/dev/null 2>&1; then
+    echo "ERROR: Unknown print user: $print_user" >&2
+    exit 1
+fi
+
+if [ -n "${PRINT_TO_PDF_SPOOL_DIR:-}" ]; then
+    output_dir=$PRINT_TO_PDF_SPOOL_DIR
+    using_shared_spool=false
+else
+    output_dir="/Users/Shared/Print To PDF/$print_user"
+    using_shared_spool=true
+fi
+
+if [ ! -d "$output_dir" ]; then
+    if ! mkdir -p "$output_dir"; then
+        echo "ERROR: Cannot create handoff directory: $output_dir" >&2
+        exit 1
+    fi
+fi
+
+if [ "$using_shared_spool" = true ]; then
+    chmod 0777 "$output_dir" 2>/dev/null || true
+fi
+
+safe_title=$(printf '%s' "$job_title" | tr -d '\000-\037\177' | sed -e 's/[\/:*?"<>|]/_/g' -e 's/^ *//' -e 's/ *$//' | cut -c 1-80)
+if [ -z "$safe_title" ]; then
+    safe_title="Document"
+fi
+
+diagnostic_temp=$(mktemp "$output_dir/.printtopdf-diagnostic-$job_id-XXXXXX" 2>/dev/null || true)
+diagnostic_bytes=0
+input_source=stdin
+if [ -n "$input_file" ]; then
+    input_source=file
+fi
+
+write_diagnostic() {
+    diagnostic_result=$1
+    diagnostic_stage=$2
+    [ -n "$diagnostic_temp" ] || return 0
+    {
+        printf 'format_version=1\n'
+        printf 'timestamp=%s\n' "$(date '+%Y-%m-%dT%H:%M:%S%z')"
+        printf 'job_id=%s\n' "$(printf '%s' "$job_id" | tr -d '\000-\037\177')"
+        printf 'result=%s\n' "$diagnostic_result"
+        printf 'stage=%s\n' "$diagnostic_stage"
+        printf 'input_source=%s\n' "$input_source"
+        printf 'pdf_bytes=%s\n' "$diagnostic_bytes"
+    } > "$diagnostic_temp" 2>/dev/null || return 0
+    if chown "$print_user" "$diagnostic_temp" 2>/dev/null; then
+        chmod 600 "$diagnostic_temp" 2>/dev/null || true
+    else
+        chmod 644 "$diagnostic_temp" 2>/dev/null || true
+    fi
+    if mv "$diagnostic_temp" "$diagnostic_temp.log" 2>/dev/null; then
+        diagnostic_temp=""
+    fi
+    return 0
+}
+
+timestamp=$(date '+%Y-%m-%d %H.%M.%S')
+output_file="$output_dir/$timestamp $safe_title ($job_id).pdf"
+temp_file=$(mktemp "$output_dir/.printtopdf-$job_id-XXXXXX")
+if [ -z "$temp_file" ] || [ ! -f "$temp_file" ]; then
+    echo "ERROR: Cannot create a secure temporary file in $output_dir" >&2
+    write_diagnostic failure temporary_file
+    exit 1
+fi
+
+cleanup() {
+    rm -f "$temp_file"
+    if [ -n "$diagnostic_temp" ]; then
+        rm -f "$diagnostic_temp"
+    fi
+}
+trap cleanup EXIT HUP INT TERM
+
+if [ -n "$input_file" ]; then
+    if ! cat "$input_file" > "$temp_file"; then
+        echo "ERROR: Cannot read CUPS print data" >&2
+        write_diagnostic failure read_input
+        exit 1
+    fi
+else
+    if ! cat > "$temp_file"; then
+        echo "ERROR: Cannot read CUPS print data" >&2
+        write_diagnostic failure read_input
+        exit 1
+    fi
+fi
+
+diagnostic_bytes=$(wc -c < "$temp_file" | tr -d ' ')
+header=$(dd if="$temp_file" bs=1 count=5 2>/dev/null)
+if [ "$header" != "%PDF-" ]; then
+    echo "ERROR: The print job is not PDF data. Use the standard macOS print dialog." >&2
+    write_diagnostic failure validate_pdf
+    exit 1
+fi
+
+# Set ownership before the atomic rename so the app never receives a PDF
+# whose permissions are still being changed.
+if chown "$print_user" "$temp_file" 2>/dev/null; then
+    chmod 600 "$temp_file" 2>/dev/null || true
+else
+    chmod 644 "$temp_file" 2>/dev/null || true
+fi
+
+if ! mv "$temp_file" "$output_file"; then
+    echo "ERROR: Cannot save PDF to $output_file" >&2
+    write_diagnostic failure atomic_rename
+    exit 1
+fi
+write_diagnostic success complete
+trap - EXIT HUP INT TERM
+
+echo "INFO: PDF handed off to $output_file" >&2
+exit 0

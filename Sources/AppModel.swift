@@ -1,0 +1,347 @@
+import AppKit
+import Foundation
+import UserNotifications
+
+@MainActor
+final class AppModel: ObservableObject {
+    static let shared = AppModel()
+    nonisolated static let printerName = "Print_To_PDF"
+    nonisolated static let spoolRoot = URL(fileURLWithPath: "/Users/Shared/Print To PDF", isDirectory: true)
+    nonisolated static var userSpoolURL: URL { spoolRoot.appendingPathComponent(NSUserName(), isDirectory: true) }
+    nonisolated static var defaultOutputFolder: URL {
+        FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Desktop", isDirectory: true)
+            .appendingPathComponent("PrintToPDF", isDirectory: true)
+    }
+
+    @Published var outputFolder: URL?
+    @Published var statusMessage = "正在准备…"
+    @Published var printerInstalled = false
+    @Published var isBusy = false
+    @Published var launchAtLogin = false
+
+    private let defaults = UserDefaults.standard
+    nonisolated private let monitorQueue = DispatchQueue(label: "com.printtopdf.archiver")
+    private var monitorSource: DispatchSourceFileSystemObject?
+    private var monitorTimer: DispatchSourceTimer?
+    private var directoryDescriptor: Int32 = -1
+
+    private init() {
+        var defaultFolderError: String?
+        if let path = defaults.string(forKey: "OutputFolder"), !path.isEmpty {
+            outputFolder = URL(fileURLWithPath: path, isDirectory: true)
+        } else {
+            do {
+                try FileManager.default.createDirectory(at: Self.defaultOutputFolder, withIntermediateDirectories: true)
+                outputFolder = Self.defaultOutputFolder
+                defaults.set(Self.defaultOutputFolder.path, forKey: "OutputFolder")
+                DiagnosticLogger.record("output_folder.defaulted")
+            } catch {
+                defaultFolderError = "无法创建默认保存文件夹：\(error.localizedDescription)"
+                DiagnosticLogger.record("output_folder.default_failed", details: ["error": error.localizedDescription])
+            }
+        }
+        launchAtLogin = defaults.bool(forKey: "LaunchAtLogin")
+        DiagnosticLogger.record("app.started", details: [
+            "output_configured": outputFolder == nil ? "no" : "yes",
+            "launch_at_login": launchAtLogin ? "yes" : "no"
+        ])
+        if launchAtLogin {
+            try? LoginItemManager.setEnabled(true, bundleURL: Bundle.main.bundleURL)
+        }
+        prepareSpool()
+        startMonitoring()
+        refreshPrinterStatus()
+        scheduleProcessing()
+        if outputFolder == nil {
+            statusMessage = defaultFolderError ?? "请先选择 PDF 保存文件夹。"
+        }
+    }
+
+    func chooseOutputFolder() {
+        let panel = NSOpenPanel()
+        panel.title = "选择 PDF 保存文件夹"
+        panel.message = "打印完成后，Print To PDF 会自动把文件移动到这个文件夹。"
+        panel.prompt = "选择"
+        panel.canChooseFiles = false
+        panel.canChooseDirectories = true
+        panel.canCreateDirectories = true
+        panel.allowsMultipleSelection = false
+        panel.directoryURL = outputFolder ?? FileManager.default.homeDirectoryForCurrentUser
+        NSApp.activate(ignoringOtherApps: true)
+        guard panel.runModal() == .OK, let selected = panel.url else { return }
+
+        let path = selected.standardizedFileURL.path
+        let spoolPath = Self.spoolRoot.standardizedFileURL.path
+        if path == spoolPath || path.hasPrefix(spoolPath + "/") {
+            statusMessage = "请选择其他文件夹，不能把系统中转目录作为保存位置。"
+            DiagnosticLogger.record("output_folder.rejected", details: ["reason": "inside_spool"])
+            return
+        }
+        outputFolder = selected
+        defaults.set(selected.path, forKey: "OutputFolder")
+        statusMessage = "保存文件夹已设置。"
+        DiagnosticLogger.record("output_folder.configured")
+        scheduleProcessing()
+    }
+
+    func openOutputFolder() {
+        guard let outputFolder else {
+            chooseOutputFolder()
+            return
+        }
+        do {
+            try FileManager.default.createDirectory(at: outputFolder, withIntermediateDirectories: true)
+            NSWorkspace.shared.open(outputFolder)
+        } catch {
+            statusMessage = "无法打开保存文件夹：\(error.localizedDescription)"
+        }
+    }
+
+    func installPrinter() {
+        guard outputFolder != nil else {
+            statusMessage = "安装前请先选择 PDF 保存文件夹。"
+            return
+        }
+        guard let script = Bundle.main.url(forResource: "install", withExtension: "sh"),
+              let backend = Bundle.main.url(forResource: "printtopdf", withExtension: nil),
+              let ppd = Bundle.main.url(forResource: "printtopdf", withExtension: "ppd"),
+              let icon = Bundle.main.url(forResource: "AppIcon", withExtension: "icns") else {
+            statusMessage = "应用安装组件不完整，请重新下载。"
+            DiagnosticLogger.record("printer.install.failed", details: ["reason": "missing_components"])
+            return
+        }
+
+        isBusy = true
+        statusMessage = "正在安装或修复打印机，请在系统窗口中输入管理员密码…"
+        DiagnosticLogger.record("printer.install.started")
+        DispatchQueue.global().async {
+            let result = Self.runAdministratorScript(script: script, arguments: [backend, ppd, icon])
+            DispatchQueue.main.async {
+                self.isBusy = false
+                if result.success {
+                    self.prepareSpool()
+                    self.printerInstalled = true
+                    self.statusMessage = "打印机已安装并启用，可以开始打印。"
+                    DiagnosticLogger.record("printer.install.succeeded")
+                    UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { granted, error in
+                        DiagnosticLogger.record("notification.authorization", details: [
+                            "granted": granted ? "yes" : "no",
+                            "error": error?.localizedDescription ?? "none"
+                        ])
+                    }
+                } else {
+                    self.statusMessage = "安装失败：\(result.message)"
+                    DiagnosticLogger.record("printer.install.failed", details: ["message": result.message])
+                }
+                self.refreshPrinterStatus()
+                (NSApp.delegate as? AppDelegate)?.showMainWindow()
+            }
+        }
+    }
+
+    func uninstallPrinter() {
+        guard let script = Bundle.main.url(forResource: "uninstall", withExtension: "sh") else {
+            statusMessage = "卸载组件不完整，请重新下载。"
+            DiagnosticLogger.record("printer.uninstall.failed", details: ["reason": "missing_component"])
+            return
+        }
+        isBusy = true
+        statusMessage = "正在卸载虚拟打印机…"
+        DiagnosticLogger.record("printer.uninstall.started")
+        DispatchQueue.global().async {
+            let result = Self.runAdministratorScript(script: script, arguments: [])
+            DispatchQueue.main.async {
+                self.isBusy = false
+                self.printerInstalled = false
+                self.statusMessage = result.success ? "虚拟打印机已卸载，PDF 文件均已保留。" : "卸载失败：\(result.message)"
+                DiagnosticLogger.record(result.success ? "printer.uninstall.succeeded" : "printer.uninstall.failed", details: ["message": result.message])
+                self.refreshPrinterStatus()
+                (NSApp.delegate as? AppDelegate)?.showMainWindow()
+            }
+        }
+    }
+
+    func setLaunchAtLogin(_ enabled: Bool) {
+        do {
+            try LoginItemManager.setEnabled(enabled, bundleURL: Bundle.main.bundleURL)
+            launchAtLogin = enabled
+            defaults.set(enabled, forKey: "LaunchAtLogin")
+            statusMessage = enabled ? "已设为登录时自动启动。" : "已取消登录时自动启动。"
+            DiagnosticLogger.record("login_item.changed", details: ["enabled": enabled ? "yes" : "no"])
+        } catch {
+            statusMessage = error.localizedDescription
+            DiagnosticLogger.record("login_item.failed", details: ["enabled": enabled ? "yes" : "no", "error": error.localizedDescription])
+        }
+    }
+
+    func refreshPrinterStatus() {
+        let process = Process()
+        let pipe = Pipe()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/lpstat")
+        process.arguments = ["-v", Self.printerName]
+        process.standardOutput = pipe
+        process.standardError = Pipe()
+        do {
+            try process.run()
+            process.waitUntilExit()
+            let data = pipe.fileHandleForReading.readDataToEndOfFile()
+            let text = String(data: data, encoding: .utf8) ?? ""
+            let installed = process.terminationStatus == 0 && text.contains("printtopdf:")
+            if installed != printerInstalled {
+                DiagnosticLogger.record("printer.status.changed", details: ["installed": installed ? "yes" : "no"])
+            }
+            printerInstalled = installed
+        } catch {
+            printerInstalled = false
+            DiagnosticLogger.record("printer.status.failed", details: ["error": error.localizedDescription])
+        }
+    }
+
+    private func prepareSpool() {
+        do {
+            try Self.prepareSpoolDirectory()
+            DiagnosticLogger.record("spool.ready")
+        } catch {
+            statusMessage = "无法准备打印中转目录：\(error.localizedDescription)"
+            DiagnosticLogger.record("spool.failed", details: ["error": error.localizedDescription])
+        }
+    }
+
+    private nonisolated static func prepareSpoolDirectory() throws {
+        let manager = FileManager.default
+        try manager.createDirectory(at: userSpoolURL, withIntermediateDirectories: true)
+        try manager.setAttributes([.posixPermissions: 0o777], ofItemAtPath: userSpoolURL.path)
+    }
+
+    private func startMonitoring() {
+        directoryDescriptor = Darwin.open(Self.userSpoolURL.path, O_EVTONLY)
+        guard directoryDescriptor >= 0 else {
+            DiagnosticLogger.record("spool.monitor.failed", details: ["errno": String(errno)])
+            return
+        }
+
+        let source = DispatchSource.makeFileSystemObjectSource(
+            fileDescriptor: directoryDescriptor,
+            eventMask: [.write, .extend, .rename, .attrib],
+            queue: monitorQueue
+        )
+        source.setEventHandler { [weak self] in self?.scheduleProcessing() }
+        source.setCancelHandler { [directoryDescriptor] in Darwin.close(directoryDescriptor) }
+        monitorSource = source
+        source.resume()
+
+        let timer = DispatchSource.makeTimerSource(queue: monitorQueue)
+        timer.schedule(deadline: .now() + .seconds(1), repeating: .seconds(2))
+        timer.setEventHandler { [weak self] in self?.scheduleProcessing() }
+        monitorTimer = timer
+        timer.resume()
+        DiagnosticLogger.record("spool.monitor.started")
+    }
+
+    nonisolated func scheduleProcessing() {
+        monitorQueue.async { self.processSpool() }
+    }
+
+    nonisolated func processSpool() {
+        guard let path = UserDefaults.standard.string(forKey: "OutputFolder"), !path.isEmpty else { return }
+        let result = FileArchiver.archivePDFs(
+            spool: Self.userSpoolURL,
+            destination: URL(fileURLWithPath: path, isDirectory: true)
+        )
+        guard !result.saved.isEmpty || !result.errors.isEmpty else { return }
+        DiagnosticLogger.record("archive.completed", details: [
+            "saved_count": String(result.saved.count),
+            "error_count": String(result.errors.count),
+            "errors": result.errors.joined(separator: " | ")
+        ])
+
+        DispatchQueue.main.async {
+            if let latest = result.saved.last {
+                self.statusMessage = result.saved.count == 1 ? "已保存：\(latest.lastPathComponent)" : "已保存 \(result.saved.count) 个 PDF。"
+                self.sendNotification(for: latest)
+                self.revealInFinder(file: latest)
+            }
+            if let error = result.errors.first {
+                self.statusMessage = error
+            }
+        }
+    }
+
+    private nonisolated func revealInFinder(file: URL) {
+        monitorQueue.async {
+            let script = """
+            on run argv
+                set targetFile to POSIX file (item 1 of argv)
+                tell application "Finder"
+                    reveal targetFile
+                    activate
+                end tell
+            end run
+            """
+            let process = Process()
+            let output = Pipe()
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+            process.arguments = ["-e", script, file.path]
+            process.standardOutput = output
+            process.standardError = output
+
+            let failure: String?
+            do {
+                try process.run()
+                process.waitUntilExit()
+                let data = output.fileHandleForReading.readDataToEndOfFile()
+                let message = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                failure = process.terminationStatus == 0 ? nil : (message.isEmpty ? "操作未完成。" : message)
+            } catch {
+                failure = error.localizedDescription
+            }
+            if let failure {
+                DiagnosticLogger.record("finder.reveal.failed", details: ["error": failure])
+                DispatchQueue.main.async {
+                    self.statusMessage = "PDF 已保存，但无法在 Finder 中选中文件：\(failure)"
+                }
+            }
+        }
+    }
+
+    private nonisolated func sendNotification(for file: URL) {
+        let content = UNMutableNotificationContent()
+        content.title = "PDF 已保存"
+        content.body = file.lastPathComponent
+        content.sound = .default
+        let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
+        UNUserNotificationCenter.current().add(request) { error in
+            if let error {
+                DiagnosticLogger.record("notification.failed", details: ["error": error.localizedDescription])
+            }
+        }
+    }
+
+    private nonisolated static func runAdministratorScript(script: URL, arguments: [URL]) -> (success: Bool, message: String) {
+        func quoted(_ value: String) -> String {
+            "\"" + value.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
+        }
+        var command = "\"/bin/sh \" & quoted form of \(quoted(script.path))"
+        for argument in arguments {
+            command += " & \" \" & quoted form of \(quoted(argument.path))"
+        }
+        let appleScript = "do shell script " + command + " with administrator privileges"
+
+        let process = Process()
+        let output = Pipe()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+        process.arguments = ["-e", appleScript]
+        process.standardOutput = output
+        process.standardError = output
+        do {
+            try process.run()
+            process.waitUntilExit()
+            let data = output.fileHandleForReading.readDataToEndOfFile()
+            let message = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return (process.terminationStatus == 0, message.isEmpty ? "操作已取消或未完成。" : message)
+        } catch {
+            return (false, error.localizedDescription)
+        }
+    }
+}
