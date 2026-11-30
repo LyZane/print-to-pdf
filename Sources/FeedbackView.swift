@@ -91,10 +91,11 @@ struct FeedbackView: View {
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.vertical, 4)
+                        .padding(4)
                     } label: {
                         Label("诊断信息", systemImage: "doc.text.magnifyingglass")
                             .font(.headline)
+                            .padding(.leading, -10)
                     }
 
                     VStack(alignment: .leading, spacing: 6) {
