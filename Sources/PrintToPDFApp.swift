@@ -32,7 +32,7 @@ struct PrintToPDFApp: App {
     var body: some Scene {
         Window("Print To PDF", id: "main") {
             MainView(model: model)
-                .frame(width: 680, height: 780)
+                .frame(width: 680, height: 600)
         }
         .windowResizability(.contentSize)
     }
@@ -83,13 +83,24 @@ struct MainView: View {
     @ObservedObject var model: AppModel
 
     var body: some View {
-        TabView {
-            SettingsView(model: model)
-                .tabItem { Label("设置", systemImage: "gearshape") }
-            FileConversionView(model: model)
-                .tabItem { Label("文件转换", systemImage: "doc.badge.arrow.up") }
-            FeedbackTabView(model: model)
-                .tabItem { Label("建议与反馈", systemImage: "bubble.left.and.bubble.right") }
+        VStack(spacing: 0) {
+            TabView {
+                SettingsView(model: model)
+                    .tabItem { Label("设置", systemImage: "gearshape") }
+                FileConversionView(model: model)
+                    .tabItem { Label("文件转换", systemImage: "doc.badge.arrow.up") }
+                FeedbackTabView(model: model)
+                    .tabItem { Label("建议与反馈", systemImage: "bubble.left.and.bubble.right") }
+            }
+
+            Divider()
+            HStack {
+                Spacer()
+                Button("退出 Print To PDF") { NSApp.terminate(nil) }
+                    .buttonStyle(.borderedProminent)
+                    .tint(.red)
+            }
+            .padding(24)
         }
         .onAppear { model.refreshPrinterStatus() }
     }
@@ -182,11 +193,6 @@ private struct SettingsView: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-
-                HStack {
-                    Spacer()
-                    Button("退出 Print To PDF") { NSApp.terminate(nil) }
-                }
             }
             .padding(24)
         }
