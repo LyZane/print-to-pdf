@@ -46,6 +46,7 @@ struct FeedbackView: View {
     @State private var steps = ""
     @State private var expectation = ""
     @State private var includeDiagnostics = true
+    @State private var isDiagnosticReportExpanded = false
     @State private var diagnosticReport = ""
     @State private var isGenerating = true
     @State private var statusMessage = ""
@@ -73,7 +74,7 @@ struct FeedbackView: View {
                                 .padding(.leading, 24)
 
                             if includeDiagnostics {
-                                DisclosureGroup("预览诊断报告") {
+                                DisclosureGroup(isExpanded: $isDiagnosticReportExpanded) {
                                     Group {
                                         if isGenerating {
                                             HStack(spacing: 8) {
@@ -102,6 +103,15 @@ struct FeedbackView: View {
                                             .stroke(Color.secondary.opacity(0.2))
                                     )
                                     .padding(.top, 8)
+                                } label: {
+                                    Button {
+                                        isDiagnosticReportExpanded.toggle()
+                                    } label: {
+                                        Text("预览诊断报告")
+                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                            .contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(.plain)
                                 }
                                 .font(.callout)
                             }
