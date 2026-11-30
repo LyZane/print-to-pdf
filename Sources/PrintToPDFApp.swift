@@ -83,6 +83,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.activate(ignoringOtherApps: true)
         if let window = NSApp.windows.first(where: { $0.title == "Print To PDF" }) {
             window.isReleasedWhenClosed = false
+            window.canHide = false
             window.makeKeyAndOrderFront(nil)
         }
     }
