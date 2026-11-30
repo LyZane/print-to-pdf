@@ -54,44 +54,70 @@ struct FeedbackView: View {
     var body: some View {
         VStack(spacing: 0) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    Text("点击“打开邮件”后会使用系统邮件 App，收件人为 \(FeedbackEmail.recipient)。内容不会自动发送，你可以先检查并修改。")
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-
-                    field(title: kind == .suggestion ? "建议内容（必填）" : "问题说明（必填）", prompt: kind.descriptionPrompt, text: $description, height: 90)
-                    if kind == .issue {
-                        field(title: "复现步骤", prompt: "例如：1. 打开… 2. 选择 Print To PDF… 3. 点击打印…", text: $steps, height: 70)
-                        field(title: "期望结果", prompt: "你原本希望发生什么？", text: $expectation, height: 55)
+                VStack(alignment: .leading, spacing: 20) {
+                    VStack(alignment: .leading, spacing: 16) {
+                        field(title: kind == .suggestion ? "建议内容（必填）" : "问题说明（必填）", prompt: kind.descriptionPrompt, text: $description, height: 90)
+                        if kind == .issue {
+                            field(title: "复现步骤", prompt: "例如：1. 打开… 2. 选择 Print To PDF… 3. 点击打印…", text: $steps, height: 80)
+                            field(title: "期望结果", prompt: "你原本希望发生什么？", text: $expectation, height: 60)
+                        }
                     }
 
-                    Toggle("附上系统环境和近期诊断日志", isOn: $includeDiagnostics)
-                    Text("诊断不包含 PDF 内容，会隐去用户目录和用户名；错误信息仍可能含有文档名。发送前可在下方检查。")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                    GroupBox {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Toggle("附上系统环境和近期诊断日志", isOn: $includeDiagnostics)
+                            Text("诊断不包含 PDF 内容，会隐去用户目录和用户名；错误信息仍可能含有文档名。发送前可在下方检查。")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .padding(.leading, 24)
 
-                    DisclosureGroup("预览诊断报告") {
-                        Group {
-                            if isGenerating {
-                                HStack { ProgressView().controlSize(.small); Text("正在收集诊断信息…") }
-                            } else {
-                                ScrollView {
-                                    Text(diagnosticReport)
-                                        .font(.caption.monospaced())
-                                        .textSelection(.enabled)
-                                        .frame(maxWidth: .infinity, alignment: .leading)
+                            if includeDiagnostics {
+                                DisclosureGroup("预览诊断报告") {
+                                    Group {
+                                        if isGenerating {
+                                            HStack(spacing: 8) {
+                                                ProgressView().controlSize(.small)
+                                                Text("正在收集诊断信息…")
+                                            }
+                                        } else {
+                                            ScrollView {
+                                                Text(diagnosticReport)
+                                                    .font(.caption.monospaced())
+                                                    .textSelection(.enabled)
+                                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                            }
+                                            .frame(height: 160)
+                                            .id(kind)
+                                        }
+                                    }
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(10)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: 6)
+                                            .fill(Color(NSColor.textBackgroundColor))
+                                    )
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 6)
+                                            .stroke(Color.secondary.opacity(0.2))
+                                    )
+                                    .padding(.top, 8)
                                 }
-                                .frame(height: 180)
+                                .font(.callout)
                             }
                         }
-                        .padding(.top, 8)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.vertical, 4)
+                    } label: {
+                        Label("诊断信息", systemImage: "doc.text.magnifyingglass")
+                            .font(.headline)
                     }
 
-                    if !statusMessage.isEmpty {
-                        Text(statusMessage)
-                            .font(.caption)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Label("通过系统邮件 App 发送", systemImage: "envelope")
+                            .font(.headline)
+                        Text("将创建发送给 \(FeedbackEmail.recipient) 的邮件草稿。你可以先检查和修改，内容不会自动发送。")
+                            .font(.footnote)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -101,7 +127,16 @@ struct FeedbackView: View {
             }
 
             Divider()
-            HStack {
+            if !statusMessage.isEmpty {
+                Text(statusMessage)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 24)
+                    .padding(.top, 12)
+            }
+            HStack(spacing: 12) {
                 Button("复制全部内容", action: copyAll)
                     .disabled(isGenerating)
                 if includeDiagnostics {
@@ -113,7 +148,8 @@ struct FeedbackView: View {
                     .buttonStyle(.borderedProminent)
                     .disabled(isGenerating || description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
-            .padding(24)
+            .padding(.horizontal, 24)
+            .padding(.vertical, 16)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .task(id: kind) {
@@ -134,13 +170,14 @@ struct FeedbackView: View {
     }
 
     private func field(title: String, prompt: String, text: Binding<String>, height: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
+        VStack(alignment: .leading, spacing: 8) {
             Text(title).font(.headline)
             ZStack(alignment: .topLeading) {
                 TextEditor(text: text)
                     .font(.body)
                     .frame(height: height)
-                    .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color.secondary.opacity(0.25)))
+                    .scrollContentBackground(.hidden)
+                    .background(Color.clear)
                 if text.wrappedValue.isEmpty {
                     Text(prompt)
                         .foregroundStyle(.secondary)
@@ -149,6 +186,14 @@ struct FeedbackView: View {
                         .allowsHitTesting(false)
                 }
             }
+            .background(
+                RoundedRectangle(cornerRadius: 6)
+                    .fill(Color(NSColor.textBackgroundColor))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 6)
+                    .stroke(Color.secondary.opacity(0.25))
+            )
         }
     }
 

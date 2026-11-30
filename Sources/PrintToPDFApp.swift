@@ -309,10 +309,10 @@ private struct FeedbackTabView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 16) {
                 HStack(spacing: 14) {
                     Image(systemName: "bubble.left.and.bubble.right.fill")
-                        .font(.system(size: 30))
+                        .font(.system(size: 32))
                         .foregroundStyle(.blue)
                     VStack(alignment: .leading, spacing: 4) {
                         Text("建议与反馈").font(.largeTitle.bold())
@@ -327,7 +327,9 @@ private struct FeedbackTabView: View {
                 }
                 .pickerStyle(.segmented)
                 .labelsHidden()
+                .frame(width: 280)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(24)
 
             FeedbackView(kind: kind, model: model)
