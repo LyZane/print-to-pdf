@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import UniformTypeIdentifiers
 import UserNotifications
 
 @MainActor
@@ -19,6 +20,10 @@ final class AppModel: ObservableObject {
     @Published var printerInstalled = false
     @Published var isBusy = false
     @Published var launchAtLogin = false
+    @Published var isConvertingDocuments = false
+    @Published var documentConversionMessage = "转换后会保留原文件。"
+    @Published var documentConversionHasError = false
+    @Published var documentConversionSucceeded = false
 
     private let defaults = UserDefaults.standard
     nonisolated private let monitorQueue = DispatchQueue(label: "com.printtopdf.archiver")
@@ -55,13 +60,131 @@ final class AppModel: ObservableObject {
         scheduleProcessing()
         if outputFolder == nil {
             statusMessage = defaultFolderError ?? "请先选择 PDF 保存文件夹。"
+        } else if statusMessage == "正在准备…" {
+            statusMessage = printerInstalled ? "打印机已安装并启用，可以开始打印。" : "虚拟打印机尚未安装，请先安装。"
+        }
+    }
+
+    func chooseDocuments() {
+        let panel = NSOpenPanel()
+        panel.title = "选择要转换为 PDF 的文件"
+        panel.message = "可一次选择多个文件，原文件会保留。"
+        panel.prompt = "转换"
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = true
+        panel.directoryURL = outputFolder ?? FileManager.default.homeDirectoryForCurrentUser
+        panel.allowedContentTypes = DocumentConverter.supportedExtensions.compactMap { UTType(filenameExtension: $0) }
+        NSApp.activate(ignoringOtherApps: true)
+        guard panel.runModal() == .OK else { return }
+        convertDocuments(panel.urls)
+    }
+
+    func convertDroppedFiles(_ providers: [NSItemProvider]) {
+        let group = DispatchGroup()
+        let lock = NSLock()
+        var urls: [URL] = []
+        for provider in providers {
+            group.enter()
+            _ = provider.loadObject(ofClass: URL.self) { url, _ in
+                defer { group.leave() }
+                if let url {
+                    lock.lock()
+                    urls.append(url)
+                    lock.unlock()
+                }
+            }
+        }
+        group.notify(queue: .main) {
+            self.convertDocuments(urls.sorted { $0.path < $1.path })
+        }
+    }
+
+    private func convertDocuments(_ urls: [URL]) {
+        guard !isConvertingDocuments else {
+            documentConversionMessage = "已有文件正在转换，请等待当前任务完成。"
+            documentConversionHasError = false
+            documentConversionSucceeded = false
+            return
+        }
+        guard let destination = outputFolder else {
+            documentConversionMessage = "请先选择 PDF 保存文件夹。"
+            documentConversionHasError = true
+            return
+        }
+        let sources = urls.filter { $0.isFileURL }
+        guard !sources.isEmpty else {
+            documentConversionMessage = "没有找到可转换的文件。"
+            documentConversionHasError = true
+            return
+        }
+
+        isConvertingDocuments = true
+        documentConversionMessage = "正在准备转换…"
+        documentConversionHasError = false
+        documentConversionSucceeded = false
+        DiagnosticLogger.record("document.conversion.started", details: ["count": String(sources.count)])
+        DispatchQueue.global(qos: .userInitiated).async {
+            let manager = FileManager.default
+            var saved: [URL] = []
+            var errors: [String] = []
+            do {
+                try manager.createDirectory(at: destination, withIntermediateDirectories: true)
+                for (index, source) in sources.enumerated() {
+                    DispatchQueue.main.async {
+                        self.documentConversionMessage = "正在转换第 \(index + 1)/\(sources.count) 个文件：\(source.lastPathComponent)"
+                    }
+                    let accessing = source.startAccessingSecurityScopedResource()
+                    let temporary = destination.appendingPathComponent(".\(UUID().uuidString).pdf")
+                    do {
+                        try DocumentConverter.convert(source: source, destination: temporary)
+                        let target = FileArchiver.uniqueDestination(
+                            for: source.deletingPathExtension().appendingPathExtension("pdf"),
+                            in: destination
+                        )
+                        try manager.moveItem(at: temporary, to: target)
+                        saved.append(target)
+                    } catch {
+                        try? manager.removeItem(at: temporary)
+                        errors.append("\(source.lastPathComponent)：\(error.localizedDescription)")
+                    }
+                    if accessing { source.stopAccessingSecurityScopedResource() }
+                }
+            } catch {
+                errors.append("无法创建保存文件夹：\(error.localizedDescription)")
+            }
+            DiagnosticLogger.record("document.conversion.completed", details: [
+                "saved_count": String(saved.count),
+                "error_count": String(errors.count),
+                "errors": errors.joined(separator: " | ")
+            ])
+            DispatchQueue.main.async {
+                self.isConvertingDocuments = false
+                self.documentConversionHasError = !errors.isEmpty
+                self.documentConversionSucceeded = errors.isEmpty && !saved.isEmpty
+                if saved.count == 1 {
+                    self.documentConversionMessage = "已转换并保存：\(saved[0].lastPathComponent)。原文件已保留。"
+                } else if saved.count > 1 {
+                    self.documentConversionMessage = "已转换并保存 \(saved.count) 个 PDF。原文件已保留。"
+                }
+                if let firstError = errors.first {
+                    let prefix = saved.isEmpty ? "" : self.documentConversionMessage + " "
+                    self.documentConversionMessage = prefix + (errors.count == 1
+                        ? "转换失败：\(firstError)"
+                        : "\(errors.count) 个文件转换失败。\(firstError)")
+                }
+                if let latest = saved.last {
+                    self.sendNotification(for: latest)
+                    self.revealInFinder(file: latest)
+                }
+            }
         }
     }
 
     func chooseOutputFolder() {
         let panel = NSOpenPanel()
         panel.title = "选择 PDF 保存文件夹"
-        panel.message = "打印完成后，Print To PDF 会自动把文件移动到这个文件夹。"
+        panel.message = "打印或直接转换完成后，PDF 会保存到这个文件夹。"
         panel.prompt = "选择"
         panel.canChooseFiles = false
         panel.canChooseDirectories = true

@@ -22,6 +22,8 @@
     <string>1.0.1</string>
     <key>CFBundleVersion</key>
     <string>2</string>
+    <key>PrintToPDFReleaseDate</key>
+    <string>2026年11月28日</string>
     <key>LSMinimumSystemVersion</key>
     <string>13.0</string>
     <key>LSUIElement</key>

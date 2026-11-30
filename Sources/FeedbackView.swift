@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-enum FeedbackKind: String, Identifiable {
+enum FeedbackKind: String, CaseIterable, Identifiable {
     case suggestion
     case issue
 
@@ -16,8 +16,7 @@ enum FeedbackEmail {
     static let recipient = "lyzane.it@gmail.com"
 
     static func subject(kind: FeedbackKind) -> String {
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "未知版本"
-        return "Print To PDF \(kind.title) - \(version)"
+        "Print To PDF \(kind.title) - \(AppInfo.shortVersion)"
     }
 
     static func body(
@@ -39,62 +38,9 @@ enum FeedbackEmail {
     }
 }
 
-@MainActor
-final class FeedbackWindowController: NSObject {
-    static let shared = FeedbackWindowController()
-
-    private var window: NSWindow?
-    private var hostingController: NSHostingController<FeedbackView>?
-
-    private override init() {}
-
-    func show(kind: FeedbackKind, model: AppModel) {
-        let rootView = FeedbackView(kind: kind, model: model) { [weak self] in
-            self?.window?.close()
-        }
-        let feedbackWindow: NSWindow
-        if let window {
-            feedbackWindow = window
-            hostingController?.rootView = rootView
-        } else {
-            let hostingController = NSHostingController(rootView: rootView)
-            let window = NSWindow(contentViewController: hostingController)
-            window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
-            window.isReleasedWhenClosed = false
-            window.isMovableByWindowBackground = true
-            self.window = window
-            self.hostingController = hostingController
-            feedbackWindow = window
-        }
-
-        feedbackWindow.title = "Print To PDF - \(kind.title)"
-        let visibleFrame = (NSApp.keyWindow?.screen ?? feedbackWindow.screen ?? NSScreen.main)?.visibleFrame
-            ?? NSRect(x: 0, y: 0, width: 680, height: 800)
-        let desiredHeight: CGFloat = kind == .suggestion ? 650 : 760
-        let contentSize = NSSize(
-            width: min(680, max(1, visibleFrame.width - 32)),
-            height: min(desiredHeight, max(1, visibleFrame.height - 64))
-        )
-        feedbackWindow.contentMinSize = NSSize(
-            width: min(520, contentSize.width),
-            height: min(400, contentSize.height)
-        )
-        feedbackWindow.setContentSize(contentSize)
-        feedbackWindow.center()
-
-        var frame = feedbackWindow.frame
-        frame.origin.x = min(max(frame.origin.x, visibleFrame.minX), max(visibleFrame.minX, visibleFrame.maxX - frame.width))
-        frame.origin.y = min(max(frame.origin.y, visibleFrame.minY), max(visibleFrame.minY, visibleFrame.maxY - frame.height))
-        feedbackWindow.setFrame(frame, display: false)
-        NSApp.activate(ignoringOtherApps: true)
-        feedbackWindow.makeKeyAndOrderFront(nil)
-    }
-}
-
 struct FeedbackView: View {
     let kind: FeedbackKind
     @ObservedObject var model: AppModel
-    let onClose: () -> Void
 
     @State private var description = ""
     @State private var steps = ""
@@ -109,8 +55,7 @@ struct FeedbackView: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    Text(kind.title).font(.title2.bold())
-                    Text("点击发送后会打开系统邮件 App，收件人为 \(FeedbackEmail.recipient)。内容不会自动发送，你可以先检查并修改。")
+                    Text("点击“打开邮件”后会使用系统邮件 App，收件人为 \(FeedbackEmail.recipient)。内容不会自动发送，你可以先检查并修改。")
                         .font(.callout)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -152,6 +97,7 @@ struct FeedbackView: View {
                     }
                 }
                 .padding(24)
+                .padding(.top, 0)
             }
 
             Divider()
@@ -163,7 +109,6 @@ struct FeedbackView: View {
                         .disabled(isGenerating)
                 }
                 Spacer()
-                Button("取消", action: onClose)
                 Button(includeDiagnostics ? "打开邮件并附加报告" : "打开邮件", action: send)
                     .buttonStyle(.borderedProminent)
                     .disabled(isGenerating || description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
