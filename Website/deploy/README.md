@@ -29,7 +29,7 @@ ACME_EMAIL="证书提醒邮箱" ./Website/deploy/setup_server.sh
 ./Website/deploy/deploy.sh
 ```
 
-服务器已有 acme.sh 时无需设置 `ACME_EMAIL`。脚本只新增当前域名的 `/etc/nginx/conf.d/print-to-pdf.app.conf` 和 `/etc/nginx/ssl/print-to-pdf.app/`，不修改其他站点。证书使用 Let's Encrypt，acme.sh 定时任务自动续期，续期后执行已保存的 Nginx 检查及重载命令。
+服务器已有 acme.sh 时无需设置 `ACME_EMAIL`。脚本只新增当前域名的 `/etc/nginx/conf.d/print-to-pdf.app.conf` 和 `/etc/nginx/ssl/print-to-pdf.app/`，不修改其他站点。证书使用 Let's Encrypt，同时覆盖 `print-to-pdf.app` 和 `www.print-to-pdf.app`，`www` 的 HTTP 与 HTTPS 请求均跳转到主域名。证书通过 TLS-ALPN 验证申请，避免公网 HTTP 被备案拦截；首次申请和 acme.sh 自动续期时会短暂停止并自动启动 Nginx，续期后执行已保存的 Nginx 检查及重载命令。
 
 ## 回滚
 

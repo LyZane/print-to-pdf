@@ -28,7 +28,7 @@ fi
 ssh -o BatchMode=yes "$SERVER" "mkdir -p '$REMOTE_ROOT/deploy' '$REMOTE_ROOT/acme' '$REMOTE_ROOT/releases' '$SSL_DIR'"
 scp -q "$SCRIPT_DIR/nginx.bootstrap.conf" "$SCRIPT_DIR/nginx.conf" "$SERVER:$REMOTE_ROOT/deploy/"
 ssh -o BatchMode=yes "$SERVER" "cp '$REMOTE_ROOT/deploy/nginx.bootstrap.conf' '$NGINX_CONFIG' && nginx -t && systemctl reload nginx"
-ssh -o BatchMode=yes "$SERVER" "'$ACME_HOME/acme.sh' --issue --server letsencrypt -d '$DOMAIN' -w '$REMOTE_ROOT/acme' --keylength ec-256"
+ssh -o BatchMode=yes "$SERVER" "'$ACME_HOME/acme.sh' --issue --server letsencrypt --alpn -d '$DOMAIN' -d 'www.$DOMAIN' --keylength ec-256 --pre-hook 'systemctl stop nginx' --post-hook 'systemctl start nginx'"
 ssh -o BatchMode=yes "$SERVER" "'$ACME_HOME/acme.sh' --install-cert -d '$DOMAIN' --ecc --fullchain-file '$SSL_DIR/fullchain.pem' --key-file '$SSL_DIR/key.pem' --reloadcmd 'nginx -t && systemctl reload nginx'"
 ssh -o BatchMode=yes "$SERVER" "cp '$REMOTE_ROOT/deploy/nginx.conf' '$NGINX_CONFIG'; if ! nginx -t; then cp '$REMOTE_ROOT/deploy/nginx.bootstrap.conf' '$NGINX_CONFIG'; nginx -t; systemctl reload nginx; exit 1; fi; systemctl reload nginx"
 
