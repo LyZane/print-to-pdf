@@ -2,7 +2,7 @@
 
 ## 项目概览
 
-Print To PDF 是一个 macOS 虚拟打印机应用：用户在任意 App 的打印窗口中选择 “Print To PDF”，CUPS 后端接收 PDF，用户态菜单栏应用再把文件自动移动到用户选择的保存目录。
+Print To PDF 是一个 macOS PDF 工具：用户既可以在任意 App 的打印窗口中选择 “Print To PDF”，由 CUPS 后端接收 PDF、用户态菜单栏应用自动移动到保存目录，也可以把常见文档直接拖入主窗口，使用原生排版引擎转换为 PDF。
 
 - 系统要求：macOS 13.0 或更高版本。
 - 可执行文件：同时包含 `arm64` 和 `x86_64` 的通用二进制。
@@ -15,11 +15,14 @@ Print To PDF 是一个 macOS 虚拟打印机应用：用户在任意 App 的打�
 
 ## 目录与模块
 
-- `Sources/PrintToPDFApp.swift`：`@main` 入口、SwiftUI 主窗口、菜单栏项目和 `AppDelegate`。支持 `--self-test` 与 `--background` 参数；后者启动后关闭主窗口，保留后台处理。
-- `Sources/AppModel.swift`：核心状态与系统协调。负责输出目录设置、打印机状态查询、管理员安装/卸载、登录启动、系统通知、中转目录监控和关键事件日志。
+- `Sources/PrintToPDFApp.swift`：`@main` 入口、SwiftUI 三标签页主窗口和 `AppDelegate`。“设置”页管理保存位置、打印机、登录启动并展示版本号和发布时间；“文件转换”页接收文档拖放；“建议与反馈”页切换功能建议和故障反馈。支持 `--self-test` 与 `--background` 参数；后者启动后关闭主窗口，保留后台处理。
+- `Sources/AppModel.swift`：核心状态与系统协调。负责输出目录设置、文档选择与批量转换任务、打印机状态查询、管理员安装/卸载、登录启动、系统通知、中转目录监控和关键事件日志。
+- `Sources/DocumentConverter.swift`：使用 AppKit 原生读取文档，文本通过打印渲染生成自动分页的 A4 PDF；图片通过 Core Graphics 按原始像素宽高生成无白边单页 PDF。不依赖 Office 或第三方转换引擎，不保证复杂 Word 排版与原文完全一致。
+- `Sources/CSVDocumentConverter.swift`：按 Unicode 标量解析 CSV，支持 CRLF、引号内逗号、双引号转义和单元格内换行；使用 Core Graphics 绘制带边框表格，自动列宽和行高、横向 A4 分页，并在每页重复表头。
+- `Sources/MarkdownDocumentConverter.swift`：使用系统 `PresentationIntent` 解析 Markdown 结构，生成带标题字号、粗斜体、删除线、代码、链接、列表、引用和分隔线的富文本；表格通过 `NSTextTable` 原生排版，最终沿用 AppKit A4 多页打印渲染。
 - `Sources/FileArchiver.swift`：把中转目录中的 PDF 移到输出目录；跨卷移动失败时改用复制后删除；重名时生成 `名称 2.pdf`、`名称 3.pdf` 等。此文件还包含原生 `ProductSelfTest`。
 - `Sources/Diagnostics.swift`：轮转应用日志、隐私替换、系统及 CUPS 状态采集、后端事件汇总和诊断报告生成。
-- `Sources/FeedbackView.swift`：功能建议与故障反馈界面、两段式邮件模板、系统邮件分享、复制及导出兜底；反馈邮箱为 `lyzane.it@gmail.com`。
+- `Sources/FeedbackView.swift`：嵌入主窗口的功能建议与故障反馈界面、两段式邮件模板、系统邮件分享、复制及导出兜底；反馈邮箱为 `lyzane.it@gmail.com`。
 - `Sources/LoginItemManager.swift`：写入或删除 `~/Library/LaunchAgents/com.printtopdf.app.plist`，以 `--background` 参数注册下次登录启动；不会立即重复启动当前 App。
 - `Resources/printtopdf`：CUPS backend。处理发现模式、文件或标准输入、PDF 头校验、文件名清理、安全临时文件和原子重命名；每次任务还写入不含标题的隐藏诊断事件。
 - `Resources/printtopdf.ppd`：CUPS 打印机描述。纸张范围为 Letter、Legal、Tabloid、A0–A5，默认 A4；`application/pdf` 使用 `gziptoany` 直通；通过 `APPrinterIconPath` 使用 `/Library/Printers/Icons/Print To PDF.icns` 作为系统打印机图标。
@@ -28,7 +31,7 @@ Print To PDF 是一个 macOS 虚拟打印机应用：用户在任意 App 的打�
 - `Tests/test_backend.py`：后端和 PPD 的 Python 集成测试，使用临时目录，不安装真实打印机。
 - `Assets/icon.svg`：方形应用图标源图，无外部留白和预绘制圆角。
 - `Assets/make_icon.py`：用 macOS `sips` 渲染 SVG 源图，用 Pillow 生成各尺寸图标，并调用 `iconutil` 生成 `Resources/AppIcon.icns`；`Assets/AppIcon.iconset/` 和 `Assets/icon-1024.png` 是生成结果。
-- `Info.plist`：App bundle、版本、最低系统版本和 `LSUIElement` 配置。
+- `Info.plist`：App bundle、版本、最低系统版本、`LSUIElement` 配置，以及设置页展示的 `PrintToPDFReleaseDate` 发布时间。
 - `entitlements.plist`：正式签名使用的 Apple Events 自动化 entitlement。
 - `build.sh`：通用二进制构建、App 组装、ad hoc 签名及完整自动测试。
 - `sign_release.sh`：Developer ID 签名、公证、staple 和 ZIP 重建。
@@ -46,7 +49,8 @@ Print To PDF 是一个 macOS 虚拟打印机应用：用户在任意 App 的打�
 6. `AppModel` 从 `UserDefaults` 的 `OutputFolder` 读取目标目录，未设置时默认创建并使用桌面的 `PrintToPDF` 文件夹。`FileArchiver` 移动 PDF 并处理重名，随后发送系统通知，并通过 `osascript` 的 Finder Apple Events 打开 Finder 选中最终保存的 PDF（一次归档多个文件时选中最后一个）。首次定位可能请求 Finder 自动化授权，失败不影响已保存文件。输出目录不能设置为中转根目录或其子目录。
 7. 打印机状态通过 `/usr/bin/lpstat -v Print_To_PDF` 判断，输出必须包含 `printtopdf:`，避免误认同名的其他打印机。
 8. `DiagnosticLogger` 将应用关键事件写入 `~/Library/Application Support/Print To PDF/Diagnostics/`，达到 512 KiB 后轮转，仅保留当前和前一份日志。backend 使用安全临时文件和原子重命名写入 `.printtopdf-diagnostic-*.log`，内容仅含任务号、阶段、结果、输入来源和 PDF 字节数。
-9. 反馈窗口通过 `NSSharingService.composeEmail` 请求系统邮件 App 创建邮件，正文和诊断附件由用户检查后手动发送；应用自身不联网。无法创建附件时提供复制全文、`mailto:` 和导出报告兜底。诊断报告不包含 PDF 内容，会隐去用户目录、中转目录和用户名，但错误信息仍可能含文档名。
+9. “建议与反馈”页通过 `NSSharingService.composeEmail` 请求系统邮件 App 创建邮件，正文和诊断附件由用户检查后手动发送；应用自身不联网。无法创建附件时提供复制全文、`mailto:` 和导出报告兜底。诊断报告不包含 PDF 内容，会隐去用户目录、中转目录和用户名，但错误信息仍可能含文档名。
+10. “文件转换”页通过 `NSItemProvider` 接收文件 URL，也支持 `NSOpenPanel` 多选。批量任务在后台队列读取源文件，文档排版和绘制在主线程执行：纯文本和渲染后的 Markdown 使用 AppKit 打印渲染，CSV 表格与图片使用 Core Graphics 直接生成 PDF。输出先写入目标目录中的隐藏临时 PDF，校验成功后移动为不冲突的正式文件名。原文件保留，失败时清理临时文件；完全成功显示绿色高亮，任一失败显示红色高亮。Excel、PowerPoint 和 iWork 文档不纳入直接转换支持，应通过原 App 打印。
 
 最终用户只需打包后的 App；运行产品不需要 Python、命令行开发工具或测试依赖。
 
@@ -81,7 +85,7 @@ python3 -m venv .venv
 .venv/bin/python Tests/test_backend.py
 ```
 
-原生自检覆盖 PDF 移动、字节不变、重名处理、反馈模板分段、收件地址、隐私路径替换和默认输出路径。Python 测试覆盖安装脚本中的打印机位置说明、PPD 校验、自定义打印机图标声明及 ICNS 格式、CUPS filter 直通、发现模式、文件/标准输入、默认用户交接路径、双页 A3 横向内容、文件名清理、非 PDF 拒绝、临时文件清理及成功/失败诊断事件。当前没有 GUI 自动化测试，也没有自动执行真实安装、系统打印、邮件分享或卸载的测试。
+原生自检覆盖 PDF 移动、字节不变、重名处理、反馈模板分段、收件地址、隐私路径替换、默认输出路径、版本及发布时间元数据，以及多页文本、DOCX、Markdown、CSV 表格和图片转 PDF。Markdown 检查标题字号、粗体、列表、代码、原生表格及标记清除；CSV 检查多页、每页表头、引号内逗号和单元格换行；图片检查 PDF 页面与源图像素宽高一致；所有转换均检查源文件不变。Python 测试覆盖安装脚本中的打印机位置说明、PPD 校验、自定义打印机图标声明及 ICNS 格式、CUPS filter 直通、发现模式、文件/标准输入、默认用户交接路径、双页 A3 横向内容、文件名清理、非 PDF 拒绝、临时文件清理及成功/失败诊断事件。当前没有 GUI 自动化测试，也没有自动执行真实安装、系统打印、邮件分享或卸载的测试。
 
 重新生成图标（会覆盖现有图标产物）：
 
@@ -126,6 +130,11 @@ python3 -m venv .venv
 - 修改 Bundle ID 时，同步 `Info.plist`、LaunchAgent label 和发行说明；修改可执行文件名时，同步 `build.sh`、`Info.plist` 和 `LoginItemManager` 中的路径。
 - 修改安装组件、PPD 或 backend 后，确认它们仍由 `build.sh` 复制进 App，并保持安装脚本需要的权限。
 - 不直接编辑 `build/`、`dist/` 或 `verify_app/` 中的副本来实现源码变更。
+
+## 迭代交付约定
+
+- 每次需求变更迭代完成并通过适用的构建和测试后，自动提交并推送本次 Git 变更，无需逐次确认；只提交本次相关文件，不混入用户已有的无关修改。提交或推送失败时必须明确报告。
+- 每次需求变更迭代后，关闭本机正在运行的旧版 Print To PDF 进程，将新构建的 `dist/Print To PDF.app` 安装到 `/Applications/Print To PDF.app`，启动新版本并确认其正在运行。
 
 ## 安全与系统级注意事项
 
