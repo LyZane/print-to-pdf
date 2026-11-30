@@ -42,7 +42,7 @@ Print To PDF 是一个 macOS PDF 工具：用户既可以在任意 App 的打印
 - `entitlements.plist`：正式签名使用的 Apple Events 自动化 entitlement。
 - `build.sh`：通用二进制构建、App 组装、ad hoc 签名及完整自动测试。
 - `sign_release.sh`：Developer ID 签名、公证、staple 和 ZIP 重建。
-- `Website/`：全球产品官网。`template.html` 和 `styles.css` 定义页面与响应式/RTL 布局，`translations.json` 包含与 App 相同的 19 种语言的营销文案，`build.py` 复用 App 界面翻译并生成独立语言页面、hreflang、JSON-LD、站点地图和 robots.txt，`social-card.png` 是社交分享卡片，`dist/` 是可部署的生成结果。网站不放源码仓库或 ZIP 下载入口，所有下载按钮统一指向 `APP_STORE_URL`；未配置时默认使用 App Store 产品名搜索页。`deploy/` 保存独立 Nginx 配置、acme.sh 证书配置脚本、原子发布脚本和迁移恢复说明，正式站点为 `https://print-to-pdf.app`。
+- `Website/`：全球产品官网。`template.html` 和 `styles.css` 定义页面与响应式/RTL 布局，`translations.json` 包含与 App 相同的 19 种语言的营销文案，`build.py` 复用 App 界面翻译并生成独立语言页面、hreflang、JSON-LD、站点地图和 robots.txt，`social-card.png` 是社交分享卡片，`dist/` 是可部署的生成结果。网站不放源码仓库或 ZIP 下载入口，所有下载按钮统一指向 `APP_STORE_URL`；未配置时默认使用 App Store 产品名搜索页。`deploy/` 保存独立 Nginx 配置、acme.sh 证书配置脚本、原子发布脚本和迁移恢复说明，正式站点为 `https://print-to-pdf.app`。首页首次根据 `Accept-Language` 选择语言，之后使用 `print_to_pdf_language` Cookie 记住偏好。
 - `使用说明.txt`、`发行说明.txt`：面向用户的中文操作和发布说明；行为变化时同步更新。
 - `build/`、`dist/`：构建产物。`build.sh` 会删除并重建 `build/` 与 `dist/Print To PDF.app`。
 - `verify_app/`：现有的一份 App 副本，当前构建和发布脚本没有引用它。功能修改应改上述源文件，不要直接改打包后的 App。

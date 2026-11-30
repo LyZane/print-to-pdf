@@ -2,6 +2,10 @@
 
 官网使用静态文件、Nginx 和 acme.sh，不依赖 Node.js 或数据库。默认域名为 `print-to-pdf.app`，服务器为 `root@8.163.131.168`，网站根目录为 `/root/data/print_to_pdf_website/current`。
 
+## 语言选择
+
+首次访问首页 `/` 时，Nginx 根据 `Accept-Language` 的区域设置和质量权重，以 302 跳转到最合适的语言页面，无法识别时使用英语。语言页面会写入一年期的 `print_to_pdf_language` Cookie；之后访问首页优先使用该偏好，用户手动切换语言会更新偏好。直接访问语言页面不会被重定向。首页响应使用 `Cache-Control: no-store` 和 `Vary: Accept-Language, Cookie`，避免语言跳转被错误缓存。
+
 ## 日常发布
 
 在项目根目录执行：
