@@ -11,6 +11,7 @@ SPOOL_ROOT="/Users/Shared/Print To PDF"
 SOURCE_BACKEND=${1:-}
 SOURCE_PPD=${2:-}
 SOURCE_ICON=${3:-}
+PRINTER_LOCATION=${4:-"Save location is configured in the Print To PDF app"}
 
 if [ "$(id -u)" -ne 0 ]; then
     echo "Installation requires administrator privileges." >&2
@@ -68,7 +69,7 @@ trap - EXIT HUP INT TERM
 
 lpadmin -p "$PRINTER_NAME" \
     -D "Print To PDF" \
-    -L "保存目录由 Print To PDF App 设置" \
+    -L "$PRINTER_LOCATION" \
     -v "printtopdf:" \
     -P "$SOURCE_PPD" \
     -o printer-is-shared=false \

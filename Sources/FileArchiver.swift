@@ -17,7 +17,7 @@ enum FileArchiver {
         do {
             try manager.createDirectory(at: destination, withIntermediateDirectories: true)
         } catch {
-            return ArchiveSummary(saved: [], errors: ["无法创建保存文件夹：\(error.localizedDescription)"])
+            return ArchiveSummary(saved: [], errors: [L10n.format("error.create_output_folder", error.localizedDescription)])
         }
 
         let files: [URL]
@@ -28,7 +28,7 @@ enum FileArchiver {
                 options: [.skipsHiddenFiles]
             ).sorted { $0.lastPathComponent < $1.lastPathComponent }
         } catch {
-            return ArchiveSummary(saved: [], errors: ["无法读取打印任务：\(error.localizedDescription)"])
+            return ArchiveSummary(saved: [], errors: [L10n.format("error.read_print_jobs", error.localizedDescription)])
         }
 
         for source in files where source.pathExtension.lowercased() == "pdf" {
@@ -90,13 +90,11 @@ enum ProductSelfTest {
                 throw NSError(domain: "ProductSelfTest", code: 3)
             }
 
-            let feedback = FeedbackEmail.body(
-                description: "打印后没有文件",
-                diagnosticsAttached: true
-            )
-            guard feedback.contains("【用户说明】"), feedback.contains("反馈内容：\n打印后没有文件"),
-                  feedback.contains("【协助分析的信息】"),
-                  !feedback.contains("反馈类型"), !feedback.contains("复现步骤"), !feedback.contains("期望结果"),
+            let description = "No file after printing"
+            let feedback = FeedbackEmail.body(description: description, diagnosticsAttached: true)
+            guard feedback.contains(L10n.string("feedback.mail.user_section")),
+                  feedback.contains(L10n.format("feedback.mail.description", description)),
+                  feedback.contains(L10n.string("feedback.mail.analysis_section")),
                   FeedbackEmail.recipient == "lyzane.it@gmail.com" else {
                 throw NSError(domain: "ProductSelfTest", code: 4)
             }
@@ -109,8 +107,26 @@ enum ProductSelfTest {
             guard AppModel.defaultOutputFolder.standardizedFileURL == expectedDefaultOutput.standardizedFileURL else {
                 throw NSError(domain: "ProductSelfTest", code: 6)
             }
-            guard AppInfo.shortVersion != "未知版本", AppInfo.releaseDate != "未知" else {
+            guard AppInfo.shortVersion != L10n.string("app.unknown_version"), AppInfo.releaseDate != L10n.string("app.unknown") else {
                 throw NSError(domain: "ProductSelfTest", code: 14)
+            }
+            let localizedSettingsTitles = [
+                "en": "Settings", "zh-Hans": "设置", "zh-Hant": "設定", "ja": "設定", "ko": "설정",
+                "fr": "Réglages", "de": "Einstellungen", "es": "Ajustes", "pt-BR": "Ajustes",
+                "it": "Impostazioni", "ru": "Настройки", "ar": "الإعدادات", "nl": "Instellingen",
+                "pl": "Ustawienia", "tr": "Ayarlar", "th": "การตั้งค่า", "vi": "Cài đặt",
+                "id": "Pengaturan", "hi": "सेटिंग"
+            ]
+            for (locale, expectedTitle) in localizedSettingsTitles {
+                guard let path = Bundle.main.path(forResource: locale, ofType: "lproj"),
+                      let bundle = Bundle(path: path),
+                      bundle.localizedString(forKey: "tab.settings", value: nil, table: nil) == expectedTitle,
+                      bundle.localizedString(forKey: "status.conversion_progress", value: nil, table: nil).contains("%3$@") else {
+                    throw NSError(domain: "ProductSelfTest", code: 15, userInfo: ["locale": locale])
+                }
+            }
+            guard L10n.format("status.conversion_progress", 1, 2, "sample.txt").contains("sample.txt") else {
+                throw NSError(domain: "ProductSelfTest", code: 16)
             }
 
             _ = NSApplication.shared
@@ -239,7 +255,7 @@ enum ProductSelfTest {
             }
 
             try FileManager.default.removeItem(at: root)
-            print("PASS: app archive, byte preservation, collision handling, feedback template, privacy redaction, default output path, multipage text, DOCX, rendered Markdown, paginated CSV tables, and original-size image conversion")
+            print("PASS: app archive, byte preservation, collision handling, feedback template, privacy redaction, default output path, 19-language resource loading, multipage text, DOCX, rendered Markdown, paginated CSV tables, and original-size image conversion")
         } catch {
             FileHandle.standardError.write(Data("SELF TEST FAILED: \(error)\n".utf8))
             Darwin.exit(1)

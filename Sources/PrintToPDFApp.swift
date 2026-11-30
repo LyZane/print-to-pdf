@@ -4,7 +4,7 @@ import SwiftUI
 
 enum AppInfo {
     static var shortVersion: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "未知版本"
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? L10n.string("app.unknown_version")
     }
 
     static var displayVersion: String {
@@ -13,7 +13,16 @@ enum AppInfo {
     }
 
     static var releaseDate: String {
-        Bundle.main.object(forInfoDictionaryKey: "PrintToPDFReleaseDate") as? String ?? "未知"
+        guard let value = Bundle.main.object(forInfoDictionaryKey: "PrintToPDFReleaseDate") as? String else {
+            return L10n.string("app.unknown")
+        }
+        let parser = ISO8601DateFormatter()
+        parser.formatOptions = [.withFullDate]
+        guard let date = parser.date(from: value) else { return value }
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .none
+        return formatter.string(from: date)
     }
 }
 
@@ -64,7 +73,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func setupStatusItem() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         item.button?.image = NSImage(systemSymbolName: "printer.fill", accessibilityDescription: "Print To PDF")
-        item.button?.toolTip = "打开 Print To PDF"
+        item.button?.toolTip = L10n.string("status.open_app")
         item.button?.target = self
         item.button?.action = #selector(showMainWindow)
         statusItem = item
@@ -86,17 +95,17 @@ struct MainView: View {
         VStack(spacing: 0) {
             TabView {
                 SettingsView(model: model)
-                    .tabItem { Label("设置", systemImage: "gearshape") }
+                    .tabItem { Label(L10n.string("tab.settings"), systemImage: "gearshape") }
                 FileConversionView(model: model)
-                    .tabItem { Label("文件转换", systemImage: "doc.badge.arrow.up") }
+                    .tabItem { Label(L10n.string("tab.conversion"), systemImage: "doc.badge.arrow.up") }
                 FeedbackView(model: model)
-                    .tabItem { Label("反馈", systemImage: "bubble.left.and.bubble.right") }
+                    .tabItem { Label(L10n.string("tab.feedback"), systemImage: "bubble.left.and.bubble.right") }
             }
 
             Divider()
             HStack {
                 Spacer()
-                Button("退出 Print To PDF") { NSApp.terminate(nil) }
+                Button(L10n.string("app.quit")) { NSApp.terminate(nil) }
                     .buttonStyle(.borderedProminent)
                     .tint(.red)
             }
@@ -114,16 +123,16 @@ private struct SettingsView: View {
             VStack(alignment: .leading, spacing: 18) {
                 GroupBox {
                     VStack(alignment: .leading, spacing: 12) {
-                        Label("PDF 保存位置", systemImage: "folder.fill")
+                        Label(L10n.string("settings.save_location"), systemImage: "folder.fill")
                             .font(.headline)
-                        Text(model.outputFolder?.path ?? "尚未选择文件夹")
+                        Text(model.outputFolder?.path ?? L10n.string("settings.no_folder"))
                             .lineLimit(2)
                             .truncationMode(.middle)
                             .textSelection(.enabled)
                             .foregroundStyle(model.outputFolder == nil ? .secondary : .primary)
                         HStack {
-                            Button("选择文件夹…") { model.chooseOutputFolder() }
-                            Button("打开") { model.openOutputFolder() }
+                            Button(L10n.string("settings.choose_folder")) { model.chooseOutputFolder() }
+                            Button(L10n.string("settings.open")) { model.openOutputFolder() }
                                 .disabled(model.outputFolder == nil)
                         }
                     }
@@ -137,7 +146,7 @@ private struct SettingsView: View {
                             Circle()
                                 .fill(model.printerInstalled ? Color.green : Color.orange)
                                 .frame(width: 9, height: 9)
-                            Text(model.printerInstalled ? "虚拟打印机已安装" : "虚拟打印机未安装")
+                            Text(L10n.string(model.printerInstalled ? "settings.printer_installed" : "settings.printer_not_installed"))
                                 .font(.headline)
                         }
                         Text(model.statusMessage)
@@ -145,12 +154,12 @@ private struct SettingsView: View {
                             .fixedSize(horizontal: false, vertical: true)
                         if model.isBusy { ProgressView().controlSize(.small) }
                         HStack {
-                            Button(model.printerInstalled ? "修复或重新安装" : "安装虚拟打印机") {
+                            Button(L10n.string(model.printerInstalled ? "settings.reinstall" : "settings.install")) {
                                 model.installPrinter()
                             }
                             .buttonStyle(.borderedProminent)
                             .disabled(model.isBusy || model.outputFolder == nil)
-                            Button("卸载打印机") { model.uninstallPrinter() }
+                            Button(L10n.string("settings.uninstall")) { model.uninstallPrinter() }
                                 .disabled(model.isBusy || !model.printerInstalled)
                         }
                     }
@@ -159,7 +168,7 @@ private struct SettingsView: View {
                 }
 
                 GroupBox {
-                    Toggle("登录 Mac 时自动启动", isOn: Binding(
+                    Toggle(L10n.string("settings.launch_at_login"), isOn: Binding(
                         get: { model.launchAtLogin },
                         set: { model.setLaunchAtLogin($0) }
                     ))
@@ -169,16 +178,16 @@ private struct SettingsView: View {
 
                 GroupBox {
                     VStack(alignment: .leading, spacing: 12) {
-                        Label("关于 Print To PDF", systemImage: "info.circle.fill")
+                        Label(L10n.string("settings.about"), systemImage: "info.circle.fill")
                             .font(.headline)
-                        LabeledContent("版本号", value: AppInfo.displayVersion)
-                        LabeledContent("发布时间", value: AppInfo.releaseDate)
+                        LabeledContent(L10n.string("settings.version"), value: AppInfo.displayVersion)
+                        LabeledContent(L10n.string("settings.release_date"), value: AppInfo.releaseDate)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.vertical, 4)
                 }
 
-                Text("在任意 App 的打印窗口中选择“Print To PDF”，即可将打印结果保存到上述文件夹。")
+                Text(L10n.string("settings.print_instructions"))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -199,9 +208,9 @@ private struct FileConversionView: View {
                     Image(systemName: "arrow.down.doc.fill")
                         .font(.system(size: 38))
                         .foregroundStyle(.blue)
-                    Text("把文件拖到这里，直接转换为 PDF")
+                    Text(L10n.string("conversion.drop_files"))
                         .font(.headline)
-                    Text("DOC/DOCX、ODT、RTF、TXT、MD、CSV 和常见图片")
+                    Text(L10n.string("conversion.supported_formats"))
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                     if model.isConvertingDocuments {
@@ -218,7 +227,7 @@ private struct FileConversionView: View {
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    Button("选择文件…") { model.chooseDocuments() }
+                    Button(L10n.string("conversion.choose_files")) { model.chooseDocuments() }
                         .buttonStyle(.borderedProminent)
                         .disabled(model.isConvertingDocuments || model.outputFolder == nil)
                     Spacer(minLength: 8)
@@ -246,15 +255,15 @@ private struct FileConversionView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
             VStack(alignment: .leading, spacing: 6) {
-                Label("PDF 保存位置", systemImage: "folder")
+                Label(L10n.string("settings.save_location"), systemImage: "folder")
                     .font(.headline)
-                Text(model.outputFolder?.path ?? "尚未选择文件夹，请先在“设置”页选择。")
+                Text(model.outputFolder?.path ?? L10n.string("conversion.no_folder"))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
                     .truncationMode(.middle)
                     .textSelection(.enabled)
-                Text("可在“设置”页更改保存位置；转换后会保留原文件。")
+                Text(L10n.string("conversion.location_note"))
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }

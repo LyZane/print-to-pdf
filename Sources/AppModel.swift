@@ -16,12 +16,12 @@ final class AppModel: ObservableObject {
     }
 
     @Published var outputFolder: URL?
-    @Published var statusMessage = "正在准备…"
+    @Published var statusMessage = L10n.string("status.preparing")
     @Published var printerInstalled = false
     @Published var isBusy = false
     @Published var launchAtLogin = false
     @Published var isConvertingDocuments = false
-    @Published var documentConversionMessage = "转换后会保留原文件。"
+    @Published var documentConversionMessage = L10n.string("conversion.original_preserved")
     @Published var documentConversionHasError = false
     @Published var documentConversionSucceeded = false
 
@@ -42,7 +42,7 @@ final class AppModel: ObservableObject {
                 defaults.set(Self.defaultOutputFolder.path, forKey: "OutputFolder")
                 DiagnosticLogger.record("output_folder.defaulted")
             } catch {
-                defaultFolderError = "无法创建默认保存文件夹：\(error.localizedDescription)"
+                defaultFolderError = L10n.format("error.default_folder", error.localizedDescription)
                 DiagnosticLogger.record("output_folder.default_failed", details: ["error": error.localizedDescription])
             }
         }
@@ -59,17 +59,17 @@ final class AppModel: ObservableObject {
         refreshPrinterStatus()
         scheduleProcessing()
         if outputFolder == nil {
-            statusMessage = defaultFolderError ?? "请先选择 PDF 保存文件夹。"
-        } else if statusMessage == "正在准备…" {
-            statusMessage = printerInstalled ? "打印机已安装并启用，可以开始打印。" : "虚拟打印机尚未安装，请先安装。"
+            statusMessage = defaultFolderError ?? L10n.string("status.select_output")
+        } else if statusMessage == L10n.string("status.preparing") {
+            statusMessage = L10n.string(printerInstalled ? "status.printer_ready" : "status.printer_missing")
         }
     }
 
     func chooseDocuments() {
         let panel = NSOpenPanel()
-        panel.title = "选择要转换为 PDF 的文件"
-        panel.message = "可一次选择多个文件，原文件会保留。"
-        panel.prompt = "转换"
+        panel.title = L10n.string("panel.documents.title")
+        panel.message = L10n.string("panel.documents.message")
+        panel.prompt = L10n.string("panel.documents.prompt")
         panel.canChooseFiles = true
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = true
@@ -102,25 +102,25 @@ final class AppModel: ObservableObject {
 
     private func convertDocuments(_ urls: [URL]) {
         guard !isConvertingDocuments else {
-            documentConversionMessage = "已有文件正在转换，请等待当前任务完成。"
+            documentConversionMessage = L10n.string("status.conversion_in_progress")
             documentConversionHasError = false
             documentConversionSucceeded = false
             return
         }
         guard let destination = outputFolder else {
-            documentConversionMessage = "请先选择 PDF 保存文件夹。"
+            documentConversionMessage = L10n.string("status.select_output")
             documentConversionHasError = true
             return
         }
         let sources = urls.filter { $0.isFileURL }
         guard !sources.isEmpty else {
-            documentConversionMessage = "没有找到可转换的文件。"
+            documentConversionMessage = L10n.string("status.no_files")
             documentConversionHasError = true
             return
         }
 
         isConvertingDocuments = true
-        documentConversionMessage = "正在准备转换…"
+        documentConversionMessage = L10n.string("status.preparing_conversion")
         documentConversionHasError = false
         documentConversionSucceeded = false
         DiagnosticLogger.record("document.conversion.started", details: ["count": String(sources.count)])
@@ -132,7 +132,9 @@ final class AppModel: ObservableObject {
                 try manager.createDirectory(at: destination, withIntermediateDirectories: true)
                 for (index, source) in sources.enumerated() {
                     DispatchQueue.main.async {
-                        self.documentConversionMessage = "正在转换第 \(index + 1)/\(sources.count) 个文件：\(source.lastPathComponent)"
+                        self.documentConversionMessage = L10n.format(
+                            "status.conversion_progress", index + 1, sources.count, source.lastPathComponent
+                        )
                     }
                     let accessing = source.startAccessingSecurityScopedResource()
                     let temporary = destination.appendingPathComponent(".\(UUID().uuidString).pdf")
@@ -146,12 +148,12 @@ final class AppModel: ObservableObject {
                         saved.append(target)
                     } catch {
                         try? manager.removeItem(at: temporary)
-                        errors.append("\(source.lastPathComponent)：\(error.localizedDescription)")
+                        errors.append("\(source.lastPathComponent): \(error.localizedDescription)")
                     }
                     if accessing { source.stopAccessingSecurityScopedResource() }
                 }
             } catch {
-                errors.append("无法创建保存文件夹：\(error.localizedDescription)")
+                errors.append(L10n.format("error.create_output_folder", error.localizedDescription))
             }
             DiagnosticLogger.record("document.conversion.completed", details: [
                 "saved_count": String(saved.count),
@@ -163,15 +165,15 @@ final class AppModel: ObservableObject {
                 self.documentConversionHasError = !errors.isEmpty
                 self.documentConversionSucceeded = errors.isEmpty && !saved.isEmpty
                 if saved.count == 1 {
-                    self.documentConversionMessage = "已转换并保存：\(saved[0].lastPathComponent)。原文件已保留。"
+                    self.documentConversionMessage = L10n.format("status.converted_one", saved[0].lastPathComponent)
                 } else if saved.count > 1 {
-                    self.documentConversionMessage = "已转换并保存 \(saved.count) 个 PDF。原文件已保留。"
+                    self.documentConversionMessage = L10n.format("status.converted_many", saved.count)
                 }
                 if let firstError = errors.first {
                     let prefix = saved.isEmpty ? "" : self.documentConversionMessage + " "
                     self.documentConversionMessage = prefix + (errors.count == 1
-                        ? "转换失败：\(firstError)"
-                        : "\(errors.count) 个文件转换失败。\(firstError)")
+                        ? L10n.format("status.conversion_failed_one", firstError)
+                        : L10n.format("status.conversion_failed_many", errors.count, firstError))
                 }
                 if let latest = saved.last {
                     self.sendNotification(for: latest)
@@ -183,9 +185,9 @@ final class AppModel: ObservableObject {
 
     func chooseOutputFolder() {
         let panel = NSOpenPanel()
-        panel.title = "选择 PDF 保存文件夹"
-        panel.message = "打印或直接转换完成后，PDF 会保存到这个文件夹。"
-        panel.prompt = "选择"
+        panel.title = L10n.string("panel.output.title")
+        panel.message = L10n.string("panel.output.message")
+        panel.prompt = L10n.string("panel.output.prompt")
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
         panel.canCreateDirectories = true
@@ -197,13 +199,13 @@ final class AppModel: ObservableObject {
         let path = selected.standardizedFileURL.path
         let spoolPath = Self.spoolRoot.standardizedFileURL.path
         if path == spoolPath || path.hasPrefix(spoolPath + "/") {
-            statusMessage = "请选择其他文件夹，不能把系统中转目录作为保存位置。"
+            statusMessage = L10n.string("status.output_inside_spool")
             DiagnosticLogger.record("output_folder.rejected", details: ["reason": "inside_spool"])
             return
         }
         outputFolder = selected
         defaults.set(selected.path, forKey: "OutputFolder")
-        statusMessage = "保存文件夹已设置。"
+        statusMessage = L10n.string("status.output_configured")
         DiagnosticLogger.record("output_folder.configured")
         scheduleProcessing()
     }
@@ -217,35 +219,38 @@ final class AppModel: ObservableObject {
             try FileManager.default.createDirectory(at: outputFolder, withIntermediateDirectories: true)
             NSWorkspace.shared.open(outputFolder)
         } catch {
-            statusMessage = "无法打开保存文件夹：\(error.localizedDescription)"
+            statusMessage = L10n.format("error.open_output_folder", error.localizedDescription)
         }
     }
 
     func installPrinter() {
         guard outputFolder != nil else {
-            statusMessage = "安装前请先选择 PDF 保存文件夹。"
+            statusMessage = L10n.string("status.select_before_install")
             return
         }
         guard let script = Bundle.main.url(forResource: "install", withExtension: "sh"),
               let backend = Bundle.main.url(forResource: "printtopdf", withExtension: nil),
               let ppd = Bundle.main.url(forResource: "printtopdf", withExtension: "ppd"),
               let icon = Bundle.main.url(forResource: "AppIcon", withExtension: "icns") else {
-            statusMessage = "应用安装组件不完整，请重新下载。"
+            statusMessage = L10n.string("error.install_components")
             DiagnosticLogger.record("printer.install.failed", details: ["reason": "missing_components"])
             return
         }
 
         isBusy = true
-        statusMessage = "正在安装或修复打印机，请在系统窗口中输入管理员密码…"
+        statusMessage = L10n.string("status.installing")
         DiagnosticLogger.record("printer.install.started")
         DispatchQueue.global().async {
-            let result = Self.runAdministratorScript(script: script, arguments: [backend, ppd, icon])
+            let result = Self.runAdministratorScript(
+                script: script,
+                arguments: [backend.path, ppd.path, icon.path, L10n.string("printer.location")]
+            )
             DispatchQueue.main.async {
                 self.isBusy = false
                 if result.success {
                     self.prepareSpool()
                     self.printerInstalled = true
-                    self.statusMessage = "打印机已安装并启用，可以开始打印。"
+                    self.statusMessage = L10n.string("status.printer_ready")
                     DiagnosticLogger.record("printer.install.succeeded")
                     UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { granted, error in
                         DiagnosticLogger.record("notification.authorization", details: [
@@ -254,7 +259,7 @@ final class AppModel: ObservableObject {
                         ])
                     }
                 } else {
-                    self.statusMessage = "安装失败：\(result.message)"
+                    self.statusMessage = L10n.format("status.install_failed", result.message)
                     DiagnosticLogger.record("printer.install.failed", details: ["message": result.message])
                 }
                 self.refreshPrinterStatus()
@@ -265,19 +270,21 @@ final class AppModel: ObservableObject {
 
     func uninstallPrinter() {
         guard let script = Bundle.main.url(forResource: "uninstall", withExtension: "sh") else {
-            statusMessage = "卸载组件不完整，请重新下载。"
+            statusMessage = L10n.string("error.uninstall_components")
             DiagnosticLogger.record("printer.uninstall.failed", details: ["reason": "missing_component"])
             return
         }
         isBusy = true
-        statusMessage = "正在卸载虚拟打印机…"
+        statusMessage = L10n.string("status.uninstalling")
         DiagnosticLogger.record("printer.uninstall.started")
         DispatchQueue.global().async {
             let result = Self.runAdministratorScript(script: script, arguments: [])
             DispatchQueue.main.async {
                 self.isBusy = false
                 self.printerInstalled = false
-                self.statusMessage = result.success ? "虚拟打印机已卸载，PDF 文件均已保留。" : "卸载失败：\(result.message)"
+                self.statusMessage = result.success
+                    ? L10n.string("status.uninstalled")
+                    : L10n.format("status.uninstall_failed", result.message)
                 DiagnosticLogger.record(result.success ? "printer.uninstall.succeeded" : "printer.uninstall.failed", details: ["message": result.message])
                 self.refreshPrinterStatus()
                 (NSApp.delegate as? AppDelegate)?.showMainWindow()
@@ -290,7 +297,7 @@ final class AppModel: ObservableObject {
             try LoginItemManager.setEnabled(enabled, bundleURL: Bundle.main.bundleURL)
             launchAtLogin = enabled
             defaults.set(enabled, forKey: "LaunchAtLogin")
-            statusMessage = enabled ? "已设为登录时自动启动。" : "已取消登录时自动启动。"
+            statusMessage = L10n.string(enabled ? "status.login_enabled" : "status.login_disabled")
             DiagnosticLogger.record("login_item.changed", details: ["enabled": enabled ? "yes" : "no"])
         } catch {
             statusMessage = error.localizedDescription
@@ -326,7 +333,7 @@ final class AppModel: ObservableObject {
             try Self.prepareSpoolDirectory()
             DiagnosticLogger.record("spool.ready")
         } catch {
-            statusMessage = "无法准备打印中转目录：\(error.localizedDescription)"
+            statusMessage = L10n.format("error.prepare_spool", error.localizedDescription)
             DiagnosticLogger.record("spool.failed", details: ["error": error.localizedDescription])
         }
     }
@@ -381,7 +388,9 @@ final class AppModel: ObservableObject {
 
         DispatchQueue.main.async {
             if let latest = result.saved.last {
-                self.statusMessage = result.saved.count == 1 ? "已保存：\(latest.lastPathComponent)" : "已保存 \(result.saved.count) 个 PDF。"
+                self.statusMessage = result.saved.count == 1
+                    ? L10n.format("status.saved_one", latest.lastPathComponent)
+                    : L10n.format("status.saved_many", result.saved.count)
                 self.sendNotification(for: latest)
                 self.revealInFinder(file: latest)
             }
@@ -415,14 +424,14 @@ final class AppModel: ObservableObject {
                 process.waitUntilExit()
                 let data = output.fileHandleForReading.readDataToEndOfFile()
                 let message = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-                failure = process.terminationStatus == 0 ? nil : (message.isEmpty ? "操作未完成。" : message)
+                failure = process.terminationStatus == 0 ? nil : (message.isEmpty ? L10n.string("status.operation_incomplete") : message)
             } catch {
                 failure = error.localizedDescription
             }
             if let failure {
                 DiagnosticLogger.record("finder.reveal.failed", details: ["error": failure])
                 DispatchQueue.main.async {
-                    self.statusMessage = "PDF 已保存，但无法在 Finder 中选中文件：\(failure)"
+                    self.statusMessage = L10n.format("error.finder_reveal", failure)
                 }
             }
         }
@@ -430,7 +439,7 @@ final class AppModel: ObservableObject {
 
     private nonisolated func sendNotification(for file: URL) {
         let content = UNMutableNotificationContent()
-        content.title = "PDF 已保存"
+        content.title = L10n.string("notification.pdf_saved")
         content.body = file.lastPathComponent
         content.sound = .default
         let request = UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
@@ -441,13 +450,13 @@ final class AppModel: ObservableObject {
         }
     }
 
-    private nonisolated static func runAdministratorScript(script: URL, arguments: [URL]) -> (success: Bool, message: String) {
+    private nonisolated static func runAdministratorScript(script: URL, arguments: [String]) -> (success: Bool, message: String) {
         func quoted(_ value: String) -> String {
             "\"" + value.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
         }
         var command = "\"/bin/sh \" & quoted form of \(quoted(script.path))"
         for argument in arguments {
-            command += " & \" \" & quoted form of \(quoted(argument.path))"
+            command += " & \" \" & quoted form of \(quoted(argument))"
         }
         let appleScript = "do shell script " + command + " with administrator privileges"
 
@@ -462,7 +471,7 @@ final class AppModel: ObservableObject {
             process.waitUntilExit()
             let data = output.fileHandleForReading.readDataToEndOfFile()
             let message = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            return (process.terminationStatus == 0, message.isEmpty ? "操作已取消或未完成。" : message)
+            return (process.terminationStatus == 0, message.isEmpty ? L10n.string("status.operation_cancelled") : message)
         } catch {
             return (false, error.localizedDescription)
         }

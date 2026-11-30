@@ -44,6 +44,8 @@ cp "$PROJECT_DIR/Resources/printtopdf" "$APP_DIR/Contents/Resources/printtopdf"
 cp "$PROJECT_DIR/Resources/printtopdf.ppd" "$APP_DIR/Contents/Resources/printtopdf.ppd"
 cp "$PROJECT_DIR/Resources/install.sh" "$APP_DIR/Contents/Resources/install.sh"
 cp "$PROJECT_DIR/Resources/uninstall.sh" "$APP_DIR/Contents/Resources/uninstall.sh"
+"$PYTHON" "$PROJECT_DIR/Resources/compile_localizations.py" \
+    "$PROJECT_DIR/Resources/Localizations.json" "$APP_DIR/Contents/Resources"
 chmod 0755 "$APP_DIR/Contents/Resources/printtopdf" "$APP_DIR/Contents/Resources/install.sh" "$APP_DIR/Contents/Resources/uninstall.sh"
 chmod 0644 "$APP_DIR/Contents/Resources/printtopdf.ppd"
 

@@ -36,7 +36,8 @@ def main() -> None:
         original = sample.read_bytes()
 
         installer_source = (PROJECT / "Resources" / "install.sh").read_text()
-        assert '    -L "保存目录由 Print To PDF App 设置" \\' in installer_source
+        assert 'PRINTER_LOCATION=${4:-"Save location is configured in the Print To PDF app"}' in installer_source
+        assert '    -L "$PRINTER_LOCATION" \\' in installer_source
         assert '    -L "$SPOOL_ROOT" \\' not in installer_source
 
         icon_declaration = '*APPrinterIconPath: "/Library/Printers/Icons/Print To PDF.icns"'

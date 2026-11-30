@@ -5,15 +5,20 @@ enum FeedbackEmail {
     static let recipient = "lyzane.it@gmail.com"
 
     static var subject: String {
-        "Print To PDF 反馈 - \(AppInfo.shortVersion)"
+        L10n.format("feedback.mail.subject", AppInfo.shortVersion)
     }
 
     static func body(description: String, diagnosticsAttached: Bool) -> String {
-        let userSection = "反馈内容：\n\(description.trimmingCharacters(in: .whitespacesAndNewlines))"
-        let diagnosticSection = diagnosticsAttached
-            ? "诊断报告已作为“Print-To-PDF-Diagnostic.txt”附件提供。报告不包含 PDF 内容，请在发送前检查。"
-            : "用户选择不提供诊断报告。"
-        return "【用户说明】\n\(userSection)\n\n【协助分析的信息】\n\(diagnosticSection)\n"
+        let userSection = L10n.format(
+            "feedback.mail.description", description.trimmingCharacters(in: .whitespacesAndNewlines)
+        )
+        let diagnosticSection = L10n.string(
+            diagnosticsAttached ? "feedback.mail.diagnostics_attached" : "feedback.mail.diagnostics_omitted"
+        )
+        return L10n.format(
+            "feedback.mail.body", L10n.string("feedback.mail.user_section"), userSection,
+            L10n.string("feedback.mail.analysis_section"), diagnosticSection
+        )
     }
 }
 
@@ -33,16 +38,16 @@ struct FeedbackView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     field(
-                        title: "反馈内容（必填）",
-                        prompt: "请描述你的建议或遇到的问题。",
+                        title: L10n.string("feedback.field.title"),
+                        prompt: L10n.string("feedback.field.prompt"),
                         text: $description,
                         height: 140
                     )
 
                     GroupBox {
                         VStack(alignment: .leading, spacing: 12) {
-                            Toggle("附上系统环境和近期诊断日志", isOn: $includeDiagnostics)
-                            Text("诊断不包含 PDF 内容，会隐去用户目录和用户名；错误信息仍可能含有文档名。发送前可在下方检查。")
+                            Toggle(L10n.string("feedback.include_diagnostics"), isOn: $includeDiagnostics)
+                            Text(L10n.string("feedback.privacy_note"))
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
@@ -54,7 +59,7 @@ struct FeedbackView: View {
                                         if isGenerating {
                                             HStack(spacing: 8) {
                                                 ProgressView().controlSize(.small)
-                                                Text("正在收集诊断信息…")
+                                                Text(L10n.string("feedback.generating"))
                                             }
                                         } else {
                                             ScrollView {
@@ -81,7 +86,7 @@ struct FeedbackView: View {
                                     Button {
                                         isDiagnosticReportExpanded.toggle()
                                     } label: {
-                                        Text("预览诊断报告")
+                                        Text(L10n.string("feedback.preview_report"))
                                             .frame(maxWidth: .infinity, alignment: .leading)
                                             .contentShape(Rectangle())
                                     }
@@ -93,15 +98,15 @@ struct FeedbackView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(4)
                     } label: {
-                        Label("诊断信息", systemImage: "doc.text.magnifyingglass")
+                        Label(L10n.string("feedback.diagnostics"), systemImage: "doc.text.magnifyingglass")
                             .font(.headline)
                             .padding(.leading, -10)
                     }
 
                     VStack(alignment: .leading, spacing: 6) {
-                        Label("通过系统邮件 App 发送", systemImage: "envelope")
+                        Label(L10n.string("feedback.mail_app"), systemImage: "envelope")
                             .font(.headline)
-                        Text("将创建发送给 \(FeedbackEmail.recipient) 的邮件草稿。你可以先检查和修改，内容不会自动发送。")
+                        Text(L10n.format("feedback.mail_explanation", FeedbackEmail.recipient))
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -122,14 +127,14 @@ struct FeedbackView: View {
                     .padding(.top, 12)
             }
             HStack(spacing: 12) {
-                Button("复制全部内容", action: copyAll)
+                Button(L10n.string("feedback.copy_all"), action: copyAll)
                     .disabled(isGenerating)
                 if includeDiagnostics {
-                    Button("导出诊断报告…", action: exportReport)
+                    Button(L10n.string("feedback.export_report"), action: exportReport)
                         .disabled(isGenerating)
                 }
                 Spacer()
-                Button(includeDiagnostics ? "打开邮件并附加报告" : "打开邮件", action: send)
+                Button(L10n.string(includeDiagnostics ? "feedback.open_mail_with_report" : "feedback.open_mail"), action: send)
                     .buttonStyle(.borderedProminent)
                     .disabled(isGenerating || description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
@@ -209,10 +214,10 @@ struct FeedbackView: View {
             service.subject = FeedbackEmail.subject
             mailService = service
             service.perform(withItems: items)
-            statusMessage = "已请求系统邮件 App 创建邮件。请检查收件人、正文和附件，然后手动发送。"
+            statusMessage = L10n.string("feedback.mail_requested")
             DiagnosticLogger.record("feedback.mail.requested", details: ["diagnostics": includeDiagnostics ? "yes" : "no"])
         } catch {
-            statusMessage = "无法准备反馈邮件：\(error.localizedDescription)。可使用“复制全部内容”手动发送。"
+            statusMessage = L10n.format("feedback.mail_preparation_failed", error.localizedDescription)
         }
     }
 
@@ -223,33 +228,36 @@ struct FeedbackView: View {
         components.path = FeedbackEmail.recipient
         components.queryItems = [
             URLQueryItem(name: "subject", value: FeedbackEmail.subject),
-            URLQueryItem(name: "body", value: "请在此处粘贴已复制的反馈内容和诊断报告。")
+            URLQueryItem(name: "body", value: L10n.string("feedback.paste_here"))
         ]
         if let url = components.url {
             NSWorkspace.shared.open(url)
         }
-        statusMessage = "无法直接创建带附件的邮件，全部内容已复制。请在打开的邮件中粘贴，或导出诊断报告后作为附件发送。"
+        statusMessage = L10n.string("feedback.mail_fallback")
     }
 
     private func copyAll() {
-        let fullText = mailBody + (includeDiagnostics ? "\n【诊断报告全文】\n\(diagnosticReport)\n" : "")
+        let reportSection = includeDiagnostics
+            ? L10n.format("feedback.full_report_section", diagnosticReport)
+            : ""
+        let fullText = mailBody + reportSection
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
         pasteboard.setString(fullText, forType: .string)
-        statusMessage = "反馈内容和诊断信息已复制，可粘贴到任意邮件客户端。"
+        statusMessage = L10n.string("feedback.copied")
     }
 
     private func exportReport() {
         let panel = NSSavePanel()
-        panel.title = "导出诊断报告"
+        panel.title = L10n.string("feedback.export_title")
         panel.nameFieldStringValue = "Print-To-PDF-Diagnostic.txt"
         panel.allowedContentTypes = [.plainText]
         guard panel.runModal() == .OK, let url = panel.url else { return }
         do {
             try diagnosticReport.write(to: url, atomically: true, encoding: .utf8)
-            statusMessage = "诊断报告已导出。"
+            statusMessage = L10n.string("feedback.report_exported")
         } catch {
-            statusMessage = "无法导出诊断报告：\(error.localizedDescription)"
+            statusMessage = L10n.format("feedback.export_failed", error.localizedDescription)
         }
     }
 }

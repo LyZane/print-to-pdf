@@ -3,7 +3,29 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleDevelopmentRegion</key>
-    <string>zh_CN</string>
+    <string>en</string>
+    <key>CFBundleLocalizations</key>
+    <array>
+        <string>en</string>
+        <string>zh-Hans</string>
+        <string>zh-Hant</string>
+        <string>ja</string>
+        <string>ko</string>
+        <string>fr</string>
+        <string>de</string>
+        <string>es</string>
+        <string>pt-BR</string>
+        <string>it</string>
+        <string>ru</string>
+        <string>ar</string>
+        <string>nl</string>
+        <string>pl</string>
+        <string>tr</string>
+        <string>th</string>
+        <string>vi</string>
+        <string>id</string>
+        <string>hi</string>
+    </array>
     <key>CFBundleDisplayName</key>
     <string>Print To PDF</string>
     <key>CFBundleExecutable</key>
@@ -19,11 +41,11 @@
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.0.1</string>
+    <string>1.1.0</string>
     <key>CFBundleVersion</key>
-    <string>2</string>
+    <string>3</string>
     <key>PrintToPDFReleaseDate</key>
-    <string>2026年11月28日</string>
+    <string>2026-12-01</string>
     <key>LSMinimumSystemVersion</key>
     <string>13.0</string>
     <key>LSUIElement</key>

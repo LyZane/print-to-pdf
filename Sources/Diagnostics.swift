@@ -32,7 +32,7 @@ enum DiagnosticLogger {
             let previous = readTail(previousLogURL, maximumBytes: 64 * 1024)
             let current = readTail(currentLogURL, maximumBytes: 128 * 1024)
             let text = [previous, current].filter { !$0.isEmpty }.joined(separator: "\n")
-            return text.isEmpty ? "暂无应用日志。" : text
+            return text.isEmpty ? L10n.string("diagnostic.no_app_logs") : text
         }
     }
 
@@ -40,9 +40,9 @@ enum DiagnosticLogger {
         var result = text
         let home = FileManager.default.homeDirectoryForCurrentUser.path
         let replacements = [
-            AppModel.spoolRoot.path: "<打印中转目录>",
-            home: "<用户目录>",
-            NSUserName(): "<用户名>"
+            AppModel.spoolRoot.path: L10n.string("diagnostic.redacted_spool"),
+            home: L10n.string("diagnostic.redacted_home"),
+            NSUserName(): L10n.string("diagnostic.redacted_username")
         ]
         for (source, replacement) in replacements where !source.isEmpty {
             result = result.replacingOccurrences(of: source, with: replacement)
@@ -88,56 +88,66 @@ enum DiagnosticLogger {
 enum DiagnosticReporter {
     static func generate(outputFolder: URL?, launchAtLogin: Bool, printerInstalled: Bool) -> String {
         let manager = FileManager.default
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "未知"
-        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "未知"
-        let bundleID = Bundle.main.bundleIdentifier ?? "未知"
+        let unknown = L10n.string("app.unknown")
+        let yes = L10n.string("diagnostic.yes")
+        let no = L10n.string("diagnostic.no")
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? unknown
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? unknown
+        let bundleID = Bundle.main.bundleIdentifier ?? unknown
         let spool = AppModel.userSpoolURL
         let pendingCount = (try? manager.contentsOfDirectory(at: spool, includingPropertiesForKeys: nil)
             .filter { $0.pathExtension.lowercased() == "pdf" }.count) ?? 0
         let outputState = outputFolder.map {
-            "已配置；存在=\(manager.fileExists(atPath: $0.path) ? "是" : "否")；可写=\(manager.isWritableFile(atPath: $0.path) ? "是" : "否")"
-        } ?? "未配置"
+            L10n.format(
+                "diagnostic.output_state", manager.fileExists(atPath: $0.path) ? yes : no,
+                manager.isWritableFile(atPath: $0.path) ? yes : no
+            )
+        } ?? L10n.string("diagnostic.not_configured")
 
         var sections: [String] = []
         sections.append("""
-        Print To PDF 诊断报告
-        生成时间：\(ISO8601DateFormatter().string(from: Date()))
-        说明：本报告不包含 PDF 内容。用户目录、中转目录和用户名已隐去；错误信息仍可能含有文档名，请发送前检查。
+        \(L10n.string("diagnostic.report_title"))
+        \(L10n.format("diagnostic.generated_at", ISO8601DateFormatter().string(from: Date())))
+        \(L10n.string("diagnostic.privacy_explanation"))
 
-        [应用与系统]
-        应用版本：\(version) (\(build))
-        Bundle ID：\(bundleID)
-        系统版本：\(ProcessInfo.processInfo.operatingSystemVersionString)
-        设备型号：\(hardwareModel())
-        运行架构：\(architecture())
-        处理器数量：\(ProcessInfo.processInfo.processorCount)
-        内存字节数：\(ProcessInfo.processInfo.physicalMemory)
-        登录启动：\(launchAtLogin ? "开启" : "关闭")
+        [\(L10n.string("diagnostic.app_and_system"))]
+        \(L10n.format("diagnostic.app_version", "\(version) (\(build))"))
+        Bundle ID: \(bundleID)
+        \(L10n.format("diagnostic.system_version", ProcessInfo.processInfo.operatingSystemVersionString))
+        \(L10n.format("diagnostic.device_model", hardwareModel()))
+        \(L10n.format("diagnostic.architecture", architecture()))
+        \(L10n.format("diagnostic.processor_count", ProcessInfo.processInfo.processorCount))
+        \(L10n.format("diagnostic.memory_bytes", ProcessInfo.processInfo.physicalMemory))
+        \(L10n.format("diagnostic.login_launch", L10n.string(launchAtLogin ? "diagnostic.on" : "diagnostic.off")))
         """)
         sections.append("""
-        [文件交接]
-        输出目录：\(outputState)
-        中转目录：存在=\(manager.fileExists(atPath: spool.path) ? "是" : "否")；可读=\(manager.isReadableFile(atPath: spool.path) ? "是" : "否")；可写=\(manager.isWritableFile(atPath: spool.path) ? "是" : "否")
-        待归档 PDF 数：\(pendingCount)
-        界面打印机状态：\(printerInstalled ? "已安装" : "未安装")
-        系统后端：\(fileDescription("/usr/libexec/cups/backend/printtopdf"))
+        [\(L10n.string("diagnostic.file_handoff"))]
+        \(L10n.format("diagnostic.output_folder", outputState))
+        \(L10n.format(
+            "diagnostic.spool_state", manager.fileExists(atPath: spool.path) ? yes : no,
+            manager.isReadableFile(atPath: spool.path) ? yes : no,
+            manager.isWritableFile(atPath: spool.path) ? yes : no
+        ))
+        \(L10n.format("diagnostic.pending_pdfs", pendingCount))
+        \(L10n.format("diagnostic.ui_printer_status", L10n.string(printerInstalled ? "diagnostic.installed" : "diagnostic.not_installed")))
+        \(L10n.format("diagnostic.system_backend", fileDescription("/usr/libexec/cups/backend/printtopdf")))
         """)
 
         let commands: [(String, String, [String])] = [
-            ("CUPS 调度器", "/usr/bin/lpstat", ["-r"]),
-            ("打印机 URI", "/usr/bin/lpstat", ["-v", AppModel.printerName]),
-            ("打印机状态", "/usr/bin/lpstat", ["-p", AppModel.printerName, "-l"]),
-            ("打印机选项", "/usr/bin/lpoptions", ["-p", AppModel.printerName, "-l"]),
-            ("CUPS 版本", "/usr/bin/cups-config", ["--version"])
+            (L10n.string("diagnostic.cups_scheduler"), "/usr/bin/lpstat", ["-r"]),
+            (L10n.string("diagnostic.printer_uri"), "/usr/bin/lpstat", ["-v", AppModel.printerName]),
+            (L10n.string("diagnostic.printer_status"), "/usr/bin/lpstat", ["-p", AppModel.printerName, "-l"]),
+            (L10n.string("diagnostic.printer_options"), "/usr/bin/lpoptions", ["-p", AppModel.printerName, "-l"]),
+            (L10n.string("diagnostic.cups_version"), "/usr/bin/cups-config", ["--version"])
         ]
         for (title, executable, arguments) in commands {
             let result = command(executable: executable, arguments: arguments)
             let output = DiagnosticLogger.redact(result.output)
-            sections.append("[\(title)]\n退出码：\(result.status)\n\(output.isEmpty ? "无输出" : output)")
+            sections.append("[\(title)]\n\(L10n.format("diagnostic.exit_code", result.status))\n\(output.isEmpty ? L10n.string("diagnostic.no_output") : output)")
         }
 
-        sections.append("[最近打印后端事件]\n\(backendEvents())")
-        sections.append("[最近应用日志]\n\(DiagnosticLogger.recentText())")
+        sections.append("[\(L10n.string("diagnostic.recent_backend_events"))]\n\(backendEvents())")
+        sections.append("[\(L10n.string("diagnostic.recent_app_logs"))]\n\(DiagnosticLogger.recentText())")
         return sections.joined(separator: "\n\n")
     }
 
@@ -147,7 +157,7 @@ enum DiagnosticReporter {
             at: AppModel.userSpoolURL,
             includingPropertiesForKeys: [.isRegularFileKey, .contentModificationDateKey],
             options: []
-        ) else { return "无法读取后端事件目录。" }
+        ) else { return L10n.string("diagnostic.backend_directory_unreadable") }
 
         let events = files.filter {
             $0.lastPathComponent.hasPrefix(".printtopdf-diagnostic-") && $0.lastPathComponent.hasSuffix(".log")
@@ -180,23 +190,29 @@ enum DiagnosticReporter {
             let text = String(decoding: data, as: UTF8.self)
             texts.append("--- \(url.lastPathComponent) ---\n\(DiagnosticLogger.redact(text))")
         }
-        return texts.isEmpty ? "暂无后端事件。新安装的后端会在每次打印后记录结果。" : texts.joined(separator: "\n\n")
+        return texts.isEmpty ? L10n.string("diagnostic.no_backend_events") : texts.joined(separator: "\n\n")
     }
 
     private static func fileDescription(_ path: String) -> String {
         let manager = FileManager.default
-        guard manager.fileExists(atPath: path) else { return "不存在" }
-        guard let attributes = try? manager.attributesOfItem(atPath: path) else { return "存在，但无法读取属性" }
+        guard manager.fileExists(atPath: path) else { return L10n.string("diagnostic.missing") }
+        guard let attributes = try? manager.attributesOfItem(atPath: path) else {
+            return L10n.string("diagnostic.attributes_unreadable")
+        }
         let permissions = (attributes[.posixPermissions] as? NSNumber)?.intValue ?? 0
-        let owner = attributes[.ownerAccountName] as? String ?? "未知"
-        let group = attributes[.groupOwnerAccountName] as? String ?? "未知"
-        return "存在；权限=\(String(permissions, radix: 8))；所有者=\(owner):\(group)；可执行=\(manager.isExecutableFile(atPath: path) ? "是" : "否")"
+        let unknown = L10n.string("app.unknown")
+        let owner = attributes[.ownerAccountName] as? String ?? unknown
+        let group = attributes[.groupOwnerAccountName] as? String ?? unknown
+        return L10n.format(
+            "diagnostic.file_state", String(permissions, radix: 8), "\(owner):\(group)",
+            manager.isExecutableFile(atPath: path) ? L10n.string("diagnostic.yes") : L10n.string("diagnostic.no")
+        )
     }
 
     private static func hardwareModel() -> String {
         var size = 0
         sysctlbyname("hw.model", nil, &size, nil, 0)
-        guard size > 0 else { return "未知" }
+        guard size > 0 else { return L10n.string("app.unknown") }
         var buffer = [CChar](repeating: 0, count: size)
         sysctlbyname("hw.model", &buffer, &size, nil, 0)
         return String(cString: buffer)
@@ -208,7 +224,7 @@ enum DiagnosticReporter {
         #elseif arch(x86_64)
         return "x86_64"
         #else
-        return "未知"
+        return L10n.string("app.unknown")
         #endif
     }
 

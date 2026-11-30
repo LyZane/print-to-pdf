@@ -8,14 +8,16 @@ Print To PDF 是一个 macOS PDF 工具：用户既可以在任意 App 的打印
 - 可执行文件：同时包含 `arm64` 和 `x86_64` 的通用二进制。
 - 应用技术：Swift 5、SwiftUI、AppKit、Foundation、UserNotifications；原生 App 不依赖第三方 Swift 包。
 - 打印技术：macOS CUPS、POSIX shell 后端和 PPD。
-- 当前版本：`Info.plist` 中为 1.0.1（build 2），Bundle ID 为 `com.printtopdf.app`。
+- 当前版本：`Info.plist` 中为 1.1.0（build 3），Bundle ID 为 `com.printtopdf.app`。
+- 界面支持 19 种语言：英语、简体中文、繁体中文、日语、韩语、法语、德语、西班牙语、巴西葡萄牙语、意大利语、俄语、阿拉伯语、荷兰语、波兰语、土耳其语、泰语、越南语、印度尼西亚语和印地语。
 - App 以 accessory/菜单栏模式运行；关闭主窗口不会退出，菜单栏助手继续处理任务。
 
 项目没有 `Package.swift`、Xcode 工程、`pyproject.toml` 或 `package.json`。Python 开发依赖及版本记录在 `requirements-dev.txt`，项目专用 `.venv` 由 `.gitignore` 排除，不提交或打包。构建入口是根目录的 `build.sh`，不要假定存在 SwiftPM 或 Xcode 工程构建流程。
 
 ## 目录与模块
 
-- `Sources/PrintToPDFApp.swift`：`@main` 入口、SwiftUI 三标签页主窗口和 `AppDelegate`。“设置”页管理保存位置、打印机、登录启动并展示版本号和发布时间；“文件转换”页接收文档拖放；“反馈”页使用单一模板收集反馈内容。支持 `--self-test` 与 `--background` 参数；后者启动后关闭主窗口，保留后台处理。
+- `Sources/PrintToPDFApp.swift`：`@main` 入口、SwiftUI 三标签页主窗口和 `AppDelegate`。“设置”页管理保存位置、打印机、登录启动并展示版本号和本地化发布时间；“文件转换”页接收文档拖放；“反馈”页使用单一模板收集反馈内容。支持 `--self-test` 与 `--background` 参数；后者启动后关闭主窗口，保留后台处理。
+- `Sources/Localization.swift`：通过 `L10n.string` 和 `L10n.format` 从当前语言的 `Localizable.strings` 读取界面文本和格式化消息。
 - `Sources/AppModel.swift`：核心状态与系统协调。负责输出目录设置、文档选择与批量转换任务、打印机状态查询、管理员安装/卸载、登录启动、系统通知、中转目录监控和关键事件日志。
 - `Sources/DocumentConverter.swift`：使用 AppKit 原生读取文档，文本通过打印渲染生成自动分页的 A4 PDF；图片通过 Core Graphics 按原始像素宽高生成无白边单页 PDF。不依赖 Office 或第三方转换引擎，不保证复杂 Word 排版与原文完全一致。
 - `Sources/CSVDocumentConverter.swift`：按 Unicode 标量解析 CSV，支持 CRLF、引号内逗号、双引号转义和单元格内换行；使用 Core Graphics 绘制带边框表格，自动列宽和行高、横向 A4 分页，并在每页重复表头。
@@ -24,9 +26,11 @@ Print To PDF 是一个 macOS PDF 工具：用户既可以在任意 App 的打印
 - `Sources/Diagnostics.swift`：轮转应用日志、隐私替换、系统及 CUPS 状态采集、后端事件汇总和诊断报告生成。
 - `Sources/FeedbackView.swift`：嵌入主窗口的统一反馈界面、两段式邮件模板、系统邮件分享、复制及导出兜底；反馈邮箱为 `lyzane.it@gmail.com`。
 - `Sources/LoginItemManager.swift`：写入或删除 `~/Library/LaunchAgents/com.printtopdf.app.plist`，以 `--background` 参数注册下次登录启动；不会立即重复启动当前 App。
+- `Resources/Localizations.json`：19 种语言的完整翻译源，每个键必须包含所有语言，并保留英语字符串中的格式化占位符。
+- `Resources/compile_localizations.py`：校验翻译完整性及占位符一致性，构建时生成各语言的 `.lproj/Localizable.strings`。
 - `Resources/printtopdf`：CUPS backend。处理发现模式、文件或标准输入、PDF 头校验、文件名清理、安全临时文件和原子重命名；每次任务还写入不含标题的隐藏诊断事件。
 - `Resources/printtopdf.ppd`：CUPS 打印机描述。纸张范围为 Letter、Legal、Tabloid、A0–A5，默认 A4；`application/pdf` 使用 `gziptoany` 直通；通过 `APPrinterIconPath` 使用 `/Library/Printers/Icons/Print To PDF.icns` 作为系统打印机图标。
-- `Resources/install.sh`：以 root 安装 backend 和 App 图标、创建中转根目录、注册并启用 `Print_To_PDF` 打印机；系统打印机“位置”固定显示“保存目录由 Print To PDF App 设置”，不展示中转目录或实际输出目录。
+- `Resources/install.sh`：以 root 安装 backend 和 App 图标、创建中转根目录、注册并启用 `Print_To_PDF` 打印机；系统打印机“位置”使用 App 传入的 `printer.location` 译文，不展示中转目录或实际输出目录。
 - `Resources/uninstall.sh`：以 root 删除本项目的打印机、backend 和自定义打印机图标，不删除已保存 PDF。
 - `Tests/test_backend.py`：后端和 PPD 的 Python 集成测试，使用临时目录，不安装真实打印机。
 - `Assets/icon.svg`：方形应用图标源图，无外部留白和预绘制圆角。
@@ -75,8 +79,9 @@ python3 -m venv .venv
 2. 分别以 macOS 13.0 为目标、使用 `-swift-version 5 -parse-as-library -O` 编译两种架构。
 3. 用 `lipo` 合并为 `dist/Print To PDF.app/Contents/MacOS/Print To PDF`。
 4. 复制 `Info.plist`、图标、backend、PPD 和安装/卸载脚本，并设置可执行权限。
-5. 进行 ad hoc 签名，执行 `codesign --verify --deep --strict` 和 `plutil -lint`。
-6. 运行 App 原生自检，并使用 `.venv/bin/python` 运行 Python 后端测试。
+5. 校验 `Localizations.json` 并生成 19 种语言的 `.lproj/Localizable.strings`。
+6. 进行 ad hoc 签名，执行 `codesign --verify --deep --strict` 和 `plutil -lint`。
+7. 运行 App 原生自检，并使用 `.venv/bin/python` 运行 Python 后端测试。
 
 可单独运行已有的两项自动检查：
 
@@ -85,7 +90,7 @@ python3 -m venv .venv
 .venv/bin/python Tests/test_backend.py
 ```
 
-原生自检覆盖 PDF 移动、字节不变、重名处理、反馈模板分段、收件地址、隐私路径替换、默认输出路径、版本及发布时间元数据，以及多页文本、DOCX、Markdown、CSV 表格和图片转 PDF。Markdown 检查标题字号、粗体、列表、代码、原生表格及标记清除；CSV 检查多页、每页表头、引号内逗号和单元格换行；图片检查 PDF 页面与源图像素宽高一致；所有转换均检查源文件不变。Python 测试覆盖安装脚本中的打印机位置说明、PPD 校验、自定义打印机图标声明及 ICNS 格式、CUPS filter 直通、发现模式、文件/标准输入、默认用户交接路径、双页 A3 横向内容、文件名清理、非 PDF 拒绝、临时文件清理及成功/失败诊断事件。当前没有 GUI 自动化测试，也没有自动执行真实安装、系统打印、邮件分享或卸载的测试。
+原生自检覆盖 PDF 移动、字节不变、重名处理、反馈模板分段、收件地址、隐私路径替换、默认输出路径、版本及发布时间元数据、19 种语言资源加载和格式化文本，以及多页文本、DOCX、Markdown、CSV 表格和图片转 PDF。Markdown 检查标题字号、粗体、列表、代码、原生表格及标记清除；CSV 检查多页、每页表头、引号内逗号和单元格换行；图片检查 PDF 页面与源图像素宽高一致；所有转换均检查源文件不变。Python 测试覆盖安装脚本中的打印机位置说明、PPD 校验、自定义打印机图标声明及 ICNS 格式、CUPS filter 直通、发现模式、文件/标准输入、默认用户交接路径、双页 A3 横向内容、文件名清理、非 PDF 拒绝、临时文件清理及成功/失败诊断事件。当前没有 GUI 自动化测试，也没有自动执行真实安装、系统打印、邮件分享或卸载的测试。
 
 重新生成图标（会覆盖现有图标产物）：
 

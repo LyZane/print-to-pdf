@@ -4,6 +4,8 @@
 
 网页、文档、图片、表格……只要 Mac 能打印，就能交给 Print To PDF。文件全程保存在你的电脑上，不需要上传，也不需要联网。
 
+界面跟随 macOS 首选语言，支持英语、简体中文、繁体中文、日语、韩语、法语、德语、西班牙语、巴西葡萄牙语、意大利语、俄语、阿拉伯语、荷兰语、波兰语、土耳其语、泰语、越南语、印度尼西亚语和印地语。
+
 <p align="center">
   <a href="https://github.com/LyZane/print-to-pdf/raw/refs/heads/main/dist/Print-To-PDF-v1.0.1-macOS.zip">
     <img src="https://img.shields.io/badge/下载%20Print%20To%20PDF-v1.0.1%20for%20macOS-2563EB?style=for-the-badge&logo=apple&logoColor=white" alt="下载 Print To PDF v1.0.1 for macOS">
@@ -36,7 +38,7 @@ PDF 会自动保存，并在“访达”中打开所在文件夹、选中文件�
 
 默认保存到桌面的 **PrintToPDF** 文件夹。你也可以在 Print To PDF 的 **“设置”** 页点击 **“选择文件夹…”**，换成自己常用的位置。
 
-系统设置中的打印机“位置”仅显示 **“保存目录由 Print To PDF App 设置”**，实际保存位置以 App 的 **“设置”** 页为准。从旧版本升级后，请重新点击 **“安装虚拟打印机”** 更新此说明。
+系统设置中的打印机“位置”按安装时的 App 语言显示 **“保存目录由 Print To PDF App 设置”** 的对应译文，实际保存位置以 App 的 **“设置”** 页为准。从旧版本升级后，请重新点击 **“安装虚拟打印机”** 更新此说明。
 
 ## 拖入文件直接转换
 

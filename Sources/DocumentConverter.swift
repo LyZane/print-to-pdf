@@ -13,17 +13,17 @@ enum DocumentConversionError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .unsupportedFormat(let ext):
-            return "暂不支持 .\(ext) 格式"
+            return L10n.format("error.unsupported_format", ext)
         case .unreadableText:
-            return "无法识别文本编码"
+            return L10n.string("error.unreadable_text")
         case .invalidImage:
-            return "无法读取图片内容"
+            return L10n.string("error.invalid_image")
         case .invalidCSV:
-            return "CSV 中存在未闭合的引号"
+            return L10n.string("error.invalid_csv")
         case .emptyCSV:
-            return "CSV 中没有可转换的表格数据"
+            return L10n.string("error.empty_csv")
         case .renderingFailed:
-            return "无法生成 PDF，请确认源文件可正常打开"
+            return L10n.string("error.rendering_failed")
         }
     }
 }
@@ -68,7 +68,7 @@ enum DocumentConverter {
             case "odt": documentType = .openDocument
             case "rtf": documentType = .rtf
             case "rtfd": documentType = .rtfd
-            default: throw DocumentConversionError.unsupportedFormat(ext.isEmpty ? "无扩展名" : ext)
+            default: throw DocumentConversionError.unsupportedFormat(ext.isEmpty ? L10n.string("error.no_extension") : ext)
             }
             var attributes: NSDictionary?
             content = try NSAttributedString(
