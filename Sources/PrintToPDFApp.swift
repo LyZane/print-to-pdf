@@ -112,17 +112,6 @@ private struct SettingsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                HStack(spacing: 14) {
-                    Image(systemName: "gearshape.fill")
-                        .font(.system(size: 32))
-                        .foregroundStyle(.blue)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("设置").font(.largeTitle.bold())
-                        Text("管理 PDF 保存位置、虚拟打印机和启动方式")
-                            .foregroundStyle(.secondary)
-                    }
-                }
-
                 GroupBox {
                     VStack(alignment: .leading, spacing: 12) {
                         Label("PDF 保存位置", systemImage: "folder.fill")
@@ -204,17 +193,6 @@ private struct FileConversionView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
-            HStack(spacing: 14) {
-                Image(systemName: "doc.badge.arrow.up")
-                    .font(.system(size: 32))
-                    .foregroundStyle(.blue)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("文件转换").font(.largeTitle.bold())
-                    Text("无需安装虚拟打印机，直接把文档或图片转换为 PDF")
-                        .foregroundStyle(.secondary)
-                }
-            }
-
             GroupBox {
                 VStack(spacing: 12) {
                     Spacer(minLength: 8)
@@ -344,21 +322,9 @@ private struct FeedbackTabView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 16) {
-                HStack(spacing: 14) {
-                    Image(systemName: "bubble.left.and.bubble.right.fill")
-                        .font(.system(size: 32))
-                        .foregroundStyle(.blue)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("建议与反馈").font(.largeTitle.bold())
-                        Text("告诉我们你的使用感受或遇到的问题")
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                FeedbackKindTabBar(selection: $kind)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(24)
+            FeedbackKindTabBar(selection: $kind)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(24)
 
             FeedbackView(kind: kind, model: model)
         }
