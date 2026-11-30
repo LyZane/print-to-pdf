@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://lyzane.github.io/print-to-pdf/sitemap.xml
+Sitemap: https://print-to-pdf.app/sitemap.xml
