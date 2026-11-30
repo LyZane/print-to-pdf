@@ -24,14 +24,26 @@ final class AppModel: ObservableObject {
     @Published var documentConversionMessage = L10n.string("conversion.original_preserved")
     @Published var documentConversionHasError = false
     @Published var documentConversionSucceeded = false
+    @Published var documentConversionLimitReached = false
+    @Published var showingMembership = false
 
     private let defaults = UserDefaults.standard
     nonisolated private let monitorQueue = DispatchQueue(label: "com.printtopdf.archiver")
     private var monitorSource: DispatchSourceFileSystemObject?
     private var monitorTimer: DispatchSourceTimer?
     private var directoryDescriptor: Int32 = -1
+    private var membershipPromptDay: TimeInterval?
 
     private init() {
+        let purchases = PurchaseManager.shared
+        purchases.onEntitlementChanged = { [weak self] in
+            guard let self, purchases.isUnlimited else { return }
+            self.membershipPromptDay = nil
+            self.showingMembership = false
+            self.statusMessage = L10n.string("membership.purchase_success")
+            self.scheduleProcessing()
+        }
+        purchases.start()
         var defaultFolderError: String?
         if let path = defaults.string(forKey: "OutputFolder"), !path.isEmpty {
             outputFolder = URL(fileURLWithPath: path, isDirectory: true)
@@ -105,6 +117,7 @@ final class AppModel: ObservableObject {
             documentConversionMessage = L10n.string("status.conversion_in_progress")
             documentConversionHasError = false
             documentConversionSucceeded = false
+            documentConversionLimitReached = false
             return
         }
         guard let destination = outputFolder else {
@@ -123,14 +136,21 @@ final class AppModel: ObservableObject {
         documentConversionMessage = L10n.string("status.preparing_conversion")
         documentConversionHasError = false
         documentConversionSucceeded = false
+        documentConversionLimitReached = false
         DiagnosticLogger.record("document.conversion.started", details: ["count": String(sources.count)])
         DispatchQueue.global(qos: .userInitiated).async {
             let manager = FileManager.default
+            let quota = UsageQuota.shared
             var saved: [URL] = []
             var errors: [String] = []
+            var limitReached = false
             do {
                 try manager.createDirectory(at: destination, withIntermediateDirectories: true)
                 for (index, source) in sources.enumerated() {
+                    guard let reservation = quota.reserve() else {
+                        limitReached = true
+                        break
+                    }
                     DispatchQueue.main.async {
                         self.documentConversionMessage = L10n.format(
                             "status.conversion_progress", index + 1, sources.count, source.lastPathComponent
@@ -146,7 +166,9 @@ final class AppModel: ObservableObject {
                         )
                         try manager.moveItem(at: temporary, to: target)
                         saved.append(target)
+                        quota.commit(reservation)
                     } catch {
+                        quota.cancel(reservation)
                         try? manager.removeItem(at: temporary)
                         errors.append("\(source.lastPathComponent): \(error.localizedDescription)")
                     }
@@ -158,29 +180,48 @@ final class AppModel: ObservableObject {
             DiagnosticLogger.record("document.conversion.completed", details: [
                 "saved_count": String(saved.count),
                 "error_count": String(errors.count),
+                "limit_reached": limitReached ? "yes" : "no",
                 "errors": errors.joined(separator: " | ")
             ])
             DispatchQueue.main.async {
                 self.isConvertingDocuments = false
                 self.documentConversionHasError = !errors.isEmpty
-                self.documentConversionSucceeded = errors.isEmpty && !saved.isEmpty
+                self.documentConversionLimitReached = limitReached
+                self.documentConversionSucceeded = errors.isEmpty && !limitReached && !saved.isEmpty
+                var messages: [String] = []
                 if saved.count == 1 {
-                    self.documentConversionMessage = L10n.format("status.converted_one", saved[0].lastPathComponent)
+                    messages.append(L10n.format("status.converted_one", saved[0].lastPathComponent))
                 } else if saved.count > 1 {
-                    self.documentConversionMessage = L10n.format("status.converted_many", saved.count)
+                    messages.append(L10n.format("status.converted_many", saved.count))
                 }
                 if let firstError = errors.first {
-                    let prefix = saved.isEmpty ? "" : self.documentConversionMessage + " "
-                    self.documentConversionMessage = prefix + (errors.count == 1
+                    messages.append(errors.count == 1
                         ? L10n.format("status.conversion_failed_one", firstError)
                         : L10n.format("status.conversion_failed_many", errors.count, firstError))
                 }
+                if limitReached {
+                    messages.append(L10n.string("status.daily_limit"))
+                    self.presentMembershipIfNeeded()
+                }
+                self.documentConversionMessage = messages.joined(separator: " ")
                 if let latest = saved.last {
                     self.sendNotification(for: latest)
                     self.revealInFinder(file: latest)
                 }
             }
         }
+    }
+
+    func showMembership() {
+        showingMembership = true
+        (NSApp.delegate as? AppDelegate)?.showMainWindow()
+    }
+
+    private func presentMembershipIfNeeded() {
+        let today = Calendar.current.startOfDay(for: Date()).timeIntervalSince1970
+        guard membershipPromptDay != today else { return }
+        membershipPromptDay = today
+        showMembership()
     }
 
     func chooseOutputFolder() {
@@ -377,14 +418,19 @@ final class AppModel: ObservableObject {
         guard let path = UserDefaults.standard.string(forKey: "OutputFolder"), !path.isEmpty else { return }
         let result = FileArchiver.archivePDFs(
             spool: Self.userSpoolURL,
-            destination: URL(fileURLWithPath: path, isDirectory: true)
+            destination: URL(fileURLWithPath: path, isDirectory: true),
+            quota: .shared
         )
-        guard !result.saved.isEmpty || !result.errors.isEmpty else { return }
-        DiagnosticLogger.record("archive.completed", details: [
-            "saved_count": String(result.saved.count),
-            "error_count": String(result.errors.count),
-            "errors": result.errors.joined(separator: " | ")
-        ])
+        guard !result.saved.isEmpty || !result.errors.isEmpty || result.limitReached else { return }
+        let hasArchiveEvents = !result.saved.isEmpty || !result.errors.isEmpty
+        if hasArchiveEvents {
+            DiagnosticLogger.record("archive.completed", details: [
+                "saved_count": String(result.saved.count),
+                "error_count": String(result.errors.count),
+                "limit_reached": result.limitReached ? "yes" : "no",
+                "errors": result.errors.joined(separator: " | ")
+            ])
+        }
 
         DispatchQueue.main.async {
             if let latest = result.saved.last {
@@ -396,6 +442,13 @@ final class AppModel: ObservableObject {
             }
             if let error = result.errors.first {
                 self.statusMessage = error
+            }
+            if result.limitReached {
+                let today = Calendar.current.startOfDay(for: Date()).timeIntervalSince1970
+                if hasArchiveEvents || self.membershipPromptDay != today {
+                    self.statusMessage = L10n.string("status.daily_limit")
+                }
+                self.presentMembershipIfNeeded()
             }
         }
     }

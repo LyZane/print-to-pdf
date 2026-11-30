@@ -90,13 +90,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 struct MainView: View {
     @ObservedObject var model: AppModel
+    @StateObject private var purchases = PurchaseManager.shared
+    @StateObject private var quota = UsageQuota.shared
 
     var body: some View {
         VStack(spacing: 0) {
             TabView {
-                SettingsView(model: model)
+                SettingsView(model: model, purchases: purchases, quota: quota)
                     .tabItem { Label(L10n.string("tab.settings"), systemImage: "gearshape") }
-                FileConversionView(model: model)
+                FileConversionView(model: model, purchases: purchases, quota: quota)
                     .tabItem { Label(L10n.string("tab.conversion"), systemImage: "doc.badge.arrow.up") }
                 FeedbackView(model: model)
                     .tabItem { Label(L10n.string("tab.feedback"), systemImage: "bubble.left.and.bubble.right") }
@@ -111,12 +113,20 @@ struct MainView: View {
             }
             .padding(24)
         }
-        .onAppear { model.refreshPrinterStatus() }
+        .onAppear {
+            purchases.start()
+            model.refreshPrinterStatus()
+        }
+        .sheet(isPresented: $model.showingMembership) {
+            MembershipSheetView(purchases: purchases, quota: quota)
+        }
     }
 }
 
 private struct SettingsView: View {
     @ObservedObject var model: AppModel
+    @ObservedObject var purchases: PurchaseManager
+    @ObservedObject var quota: UsageQuota
 
     var body: some View {
         ScrollView {
@@ -176,6 +186,8 @@ private struct SettingsView: View {
                     .padding(.vertical, 4)
                 }
 
+                MembershipSettingsView(purchases: purchases, quota: quota)
+
                 GroupBox {
                     VStack(alignment: .leading, spacing: 12) {
                         Label(L10n.string("settings.about"), systemImage: "info.circle.fill")
@@ -199,6 +211,8 @@ private struct SettingsView: View {
 
 private struct FileConversionView: View {
     @ObservedObject var model: AppModel
+    @ObservedObject var purchases: PurchaseManager
+    @ObservedObject var quota: UsageQuota
 
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -218,6 +232,8 @@ private struct FileConversionView: View {
                     }
                     if model.documentConversionHasError {
                         conversionStatus(icon: "exclamationmark.triangle.fill", color: .red)
+                    } else if model.documentConversionLimitReached {
+                        conversionStatus(icon: "crown.fill", color: .orange)
                     } else if model.documentConversionSucceeded {
                         conversionStatus(icon: "checkmark.circle.fill", color: .green)
                     } else {
@@ -254,18 +270,21 @@ private struct FileConversionView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-            VStack(alignment: .leading, spacing: 6) {
-                Label(L10n.string("settings.save_location"), systemImage: "folder")
-                    .font(.headline)
-                Text(model.outputFolder?.path ?? L10n.string("conversion.no_folder"))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
-                    .truncationMode(.middle)
-                    .textSelection(.enabled)
-                Text(L10n.string("conversion.location_note"))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 10) {
+                MembershipStatusView(purchases: purchases, quota: quota) { model.showMembership() }
+                VStack(alignment: .leading, spacing: 6) {
+                    Label(L10n.string("settings.save_location"), systemImage: "folder")
+                        .font(.headline)
+                    Text(model.outputFolder?.path ?? L10n.string("conversion.no_folder"))
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                        .truncationMode(.middle)
+                        .textSelection(.enabled)
+                    Text(L10n.string("conversion.location_note"))
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
             }
         }
         .padding(24)

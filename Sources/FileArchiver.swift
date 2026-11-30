@@ -6,13 +6,21 @@ import PDFKit
 struct ArchiveSummary {
     let saved: [URL]
     let errors: [String]
+    let limitReached: Bool
+
+    init(saved: [URL], errors: [String], limitReached: Bool = false) {
+        self.saved = saved
+        self.errors = errors
+        self.limitReached = limitReached
+    }
 }
 
 enum FileArchiver {
-    static func archivePDFs(spool: URL, destination: URL) -> ArchiveSummary {
+    static func archivePDFs(spool: URL, destination: URL, quota: UsageQuota? = nil) -> ArchiveSummary {
         let manager = FileManager.default
         var saved: [URL] = []
         var errors: [String] = []
+        var limitReached = false
 
         do {
             try manager.createDirectory(at: destination, withIntermediateDirectories: true)
@@ -32,21 +40,32 @@ enum FileArchiver {
         }
 
         for source in files where source.pathExtension.lowercased() == "pdf" {
+            let reservation: UsageReservation?
+            if let quota {
+                guard let allowed = quota.reserve() else {
+                    limitReached = true
+                    break
+                }
+                reservation = allowed
+            } else {
+                reservation = nil
+            }
             let target = uniqueDestination(for: source, in: destination)
             do {
-                try manager.moveItem(at: source, to: target)
-                saved.append(target)
-            } catch {
                 do {
+                    try manager.moveItem(at: source, to: target)
+                } catch {
                     try manager.copyItem(at: source, to: target)
                     try manager.removeItem(at: source)
-                    saved.append(target)
-                } catch {
-                    errors.append("\(source.lastPathComponent)：\(error.localizedDescription)")
                 }
+                saved.append(target)
+                if let reservation { quota?.commit(reservation) }
+            } catch {
+                if let reservation { quota?.cancel(reservation) }
+                errors.append("\(source.lastPathComponent)：\(error.localizedDescription)")
             }
         }
-        return ArchiveSummary(saved: saved, errors: errors)
+        return ArchiveSummary(saved: saved, errors: errors, limitReached: limitReached)
     }
 
     static func uniqueDestination(for source: URL, in destination: URL) -> URL {
@@ -88,6 +107,60 @@ enum ProductSelfTest {
             let names = try FileManager.default.contentsOfDirectory(atPath: output.path).sorted()
             guard names == ["drawing 2.pdf", "drawing.pdf"] else {
                 throw NSError(domain: "ProductSelfTest", code: 3)
+            }
+
+            let quotaSuite = "ProductSelfTest.Quota.\(UUID().uuidString)"
+            let quotaDefaults = try unwrap(UserDefaults(suiteName: quotaSuite))
+            quotaDefaults.removePersistentDomain(forName: quotaSuite)
+            defer { quotaDefaults.removePersistentDomain(forName: quotaSuite) }
+            var quotaNow = Date()
+            let quota = UsageQuota(defaults: quotaDefaults, now: { quotaNow })
+            let cancelled = try unwrap(quota.reserve())
+            quota.cancel(cancelled)
+            let first = try unwrap(quota.reserve())
+            let second = try unwrap(quota.reserve())
+            guard quota.currentRemaining == 0, quota.reserve() == nil else {
+                throw NSError(domain: "ProductSelfTest", code: 17)
+            }
+            quota.cancel(first)
+            let replacement = try unwrap(quota.reserve())
+            quota.commit(second)
+            quota.commit(replacement)
+            guard quota.currentRemaining == 0 else {
+                throw NSError(domain: "ProductSelfTest", code: 18)
+            }
+            quota.setEntitlement(lifetime: true, subscriptionExpiration: nil)
+            quota.commit(try unwrap(quota.reserve()))
+            quota.setEntitlement(lifetime: false, subscriptionExpiration: nil)
+            quota.setEntitlement(lifetime: false, subscriptionExpiration: quotaNow.addingTimeInterval(60))
+            guard quota.currentIsUnlimited else {
+                throw NSError(domain: "ProductSelfTest", code: 23)
+            }
+            quotaNow = quotaNow.addingTimeInterval(120)
+            guard !quota.currentIsUnlimited else {
+                throw NSError(domain: "ProductSelfTest", code: 24)
+            }
+            quotaNow = try unwrap(Calendar.current.date(byAdding: .day, value: 1, to: quotaNow))
+            guard quota.currentRemaining == 2 else {
+                throw NSError(domain: "ProductSelfTest", code: 19)
+            }
+
+            let limitedSpool = root.appendingPathComponent("limited-spool")
+            let limitedOutput = root.appendingPathComponent("limited-output")
+            try FileManager.default.createDirectory(at: limitedSpool, withIntermediateDirectories: true)
+            for index in 1...3 {
+                try bytes.write(to: limitedSpool.appendingPathComponent("job-\(index).pdf"))
+            }
+            let limited = FileArchiver.archivePDFs(spool: limitedSpool, destination: limitedOutput, quota: quota)
+            guard limited.saved.count == 2, limited.limitReached,
+                  try FileManager.default.contentsOfDirectory(atPath: limitedSpool.path).count == 1 else {
+                throw NSError(domain: "ProductSelfTest", code: 20)
+            }
+            quota.setEntitlement(lifetime: true, subscriptionExpiration: nil)
+            let unlocked = FileArchiver.archivePDFs(spool: limitedSpool, destination: limitedOutput, quota: quota)
+            guard unlocked.saved.count == 1, !unlocked.limitReached,
+                  try FileManager.default.contentsOfDirectory(atPath: limitedSpool.path).isEmpty else {
+                throw NSError(domain: "ProductSelfTest", code: 21)
             }
 
             let description = "No file after printing"
@@ -255,10 +328,17 @@ enum ProductSelfTest {
             }
 
             try FileManager.default.removeItem(at: root)
-            print("PASS: app archive, byte preservation, collision handling, feedback template, privacy redaction, default output path, 19-language resource loading, multipage text, DOCX, rendered Markdown, paginated CSV tables, and original-size image conversion")
+            print("PASS: app archive, daily quota, Pro unlock, byte preservation, collision handling, feedback template, privacy redaction, default output path, 19-language resource loading, multipage text, DOCX, rendered Markdown, paginated CSV tables, and original-size image conversion")
         } catch {
             FileHandle.standardError.write(Data("SELF TEST FAILED: \(error)\n".utf8))
             Darwin.exit(1)
         }
+    }
+
+    private static func unwrap<T>(_ value: T?) throws -> T {
+        guard let value else {
+            throw NSError(domain: "ProductSelfTest", code: 22)
+        }
+        return value
     }
 }

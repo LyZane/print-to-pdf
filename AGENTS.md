@@ -6,9 +6,9 @@ Print To PDF 是一个 macOS PDF 工具：用户既可以在任意 App 的打印
 
 - 系统要求：macOS 13.0 或更高版本。
 - 可执行文件：同时包含 `arm64` 和 `x86_64` 的通用二进制。
-- 应用技术：Swift 5、SwiftUI、AppKit、Foundation、UserNotifications；原生 App 不依赖第三方 Swift 包。
+- 应用技术：Swift 5、SwiftUI、AppKit、Foundation、StoreKit、UserNotifications；原生 App 不依赖第三方 Swift 包。
 - 打印技术：macOS CUPS、POSIX shell 后端和 PPD。
-- 当前版本：`Info.plist` 中为 1.1.0（build 3），Bundle ID 为 `com.printtopdf.app`。
+- 当前版本：`Info.plist` 中为 1.2.0（build 4），Bundle ID 为 `com.printtopdf.app`。
 - 界面支持 19 种语言：英语、简体中文、繁体中文、日语、韩语、法语、德语、西班牙语、巴西葡萄牙语、意大利语、俄语、阿拉伯语、荷兰语、波兰语、土耳其语、泰语、越南语、印度尼西亚语和印地语。
 - App 以 accessory/菜单栏模式运行；关闭主窗口不会退出，菜单栏助手继续处理任务。
 
@@ -18,7 +18,10 @@ Print To PDF 是一个 macOS PDF 工具：用户既可以在任意 App 的打印
 
 - `Sources/PrintToPDFApp.swift`：`@main` 入口、SwiftUI 三标签页主窗口和 `AppDelegate`。“设置”页管理保存位置、打印机、登录启动并展示版本号和本地化发布时间；“文件转换”页接收文档拖放；“反馈”页使用单一模板收集反馈内容。支持 `--self-test` 与 `--background` 参数；后者启动后关闭主窗口，保留后台处理。
 - `Sources/Localization.swift`：通过 `L10n.string` 和 `L10n.format` 从当前语言的 `Localizable.strings` 读取界面文本和格式化消息。
-- `Sources/AppModel.swift`：核心状态与系统协调。负责输出目录设置、文档选择与批量转换任务、打印机状态查询、管理员安装/卸载、登录启动、系统通知、中转目录监控和关键事件日志。
+- `Sources/PurchaseManager.swift`：使用 StoreKit 2 加载并购买年度自动续期会员和终身非消耗型 Pro，处理交易验证、恢复购买、当前资格和本机已购缓存；商品 ID 分别为 `com.printtopdf.app.pro.yearly` 和 `com.printtopdf.app.pro.lifetime`，美国区价格分别为 4 美元和 6 美元，实际价格由 App Store Connect 配置。
+- `Sources/UsageQuota.swift`：以线程安全方式管理每天 2 份免费 PDF 的本机计数、任务预留、成功提交、失败取消、跨日重置和已购不限量状态，避免打印归档与文档转换并发超额。
+- `Sources/MembershipView.swift`：展示剩余额度、年费和终身购买选项、自动续订说明、恢复购买以及达到上限后的购买窗口。
+- `Sources/AppModel.swift`：核心状态与系统协调。负责输出目录设置、文档选择与批量转换任务、打印机状态查询、管理员安装/卸载、登录启动、系统通知、中转目录监控、额度提示和关键事件日志。
 - `Sources/DocumentConverter.swift`：使用 AppKit 原生读取文档，文本通过打印渲染生成自动分页的 A4 PDF；图片通过 Core Graphics 按原始像素宽高生成无白边单页 PDF。不依赖 Office 或第三方转换引擎，不保证复杂 Word 排版与原文完全一致。
 - `Sources/CSVDocumentConverter.swift`：按 Unicode 标量解析 CSV，支持 CRLF、引号内逗号、双引号转义和单元格内换行；使用 Core Graphics 绘制带边框表格，自动列宽和行高、横向 A4 分页，并在每页重复表头。
 - `Sources/MarkdownDocumentConverter.swift`：使用系统 `PresentationIntent` 解析 Markdown 结构，生成带标题字号、粗斜体、删除线、代码、链接、列表、引用和分隔线的富文本；表格通过 `NSTextTable` 原生排版，最终沿用 AppKit A4 多页打印渲染。
@@ -52,10 +55,12 @@ Print To PDF 是一个 macOS PDF 工具：用户既可以在任意 App 的打印
 4. backend 使用 `umask 077` 和 `mktemp` 创建隐藏临时文件，先完整写入并校验，再设置所有者/权限，最后原子重命名为 `时间 标题 (任务号).pdf`。标题会移除控制字符、替换路径及 Windows 保留字符、修剪空格并截断到 80 个字符；空标题使用 `Document`。
 5. App 启动时准备当前用户的中转目录，并用 `DispatchSourceFileSystemObject` 监听目录，同时每 2 秒轮询兜底。即使 App 当时未运行，PDF 也会留在中转目录，下次启动后继续归档。
 6. `AppModel` 从 `UserDefaults` 的 `OutputFolder` 读取目标目录，未设置时默认创建并使用桌面的 `PrintToPDF` 文件夹。`FileArchiver` 移动 PDF 并处理重名，随后发送系统通知，并通过 `osascript` 的 Finder Apple Events 打开 Finder 选中最终保存的 PDF（一次归档多个文件时选中最后一个）。首次定位可能请求 Finder 自动化授权，失败不影响已保存文件。输出目录不能设置为中转根目录或其子目录。
-7. 打印机状态通过 `/usr/bin/lpstat -v Print_To_PDF` 判断，输出必须包含 `printtopdf:`，避免误认同名的其他打印机。
-8. `DiagnosticLogger` 将应用关键事件写入 `~/Library/Application Support/Print To PDF/Diagnostics/`，达到 512 KiB 后轮转，仅保留当前和前一份日志。backend 使用安全临时文件和原子重命名写入 `.printtopdf-diagnostic-*.log`，内容仅含任务号、阶段、结果、输入来源和 PDF 字节数。
-9. “反馈”页通过 `NSSharingService.composeEmail` 请求系统邮件 App 创建邮件，正文和诊断附件由用户检查后手动发送；应用自身不联网。无法创建附件时提供复制全文、`mailto:` 和导出报告兜底。诊断报告不包含 PDF 内容，会隐去用户目录、中转目录和用户名，但错误信息仍可能含文档名。
-10. “文件转换”页通过 `NSItemProvider` 接收文件 URL，也支持 `NSOpenPanel` 多选。批量任务在后台队列读取源文件，文档排版和绘制在主线程执行：纯文本和渲染后的 Markdown 使用 AppKit 打印渲染，CSV 表格与图片使用 Core Graphics 直接生成 PDF。输出先写入目标目录中的隐藏临时 PDF，校验成功后移动为不冲突的正式文件名。原文件保留，失败时清理临时文件；完全成功显示绿色高亮，任一失败显示红色高亮。Excel、PowerPoint 和 iWork 文档不纳入直接转换支持，应通过原 App 打印。
+7. 打印与文件转换共用每天 2 份免费 PDF 的额度，按成功保存的 PDF 计数，失败取消预留不占额度。免费额度用完时，批量转换停止，打印 PDF 保留在中转目录；购买不限量资格或次日重置后继续归档。计数仅保存在本机，不提供严格防刷保证。
+8. `PurchaseManager` 通过 StoreKit 查询商品、验证交易并监听交易更新，年费和终身任意一种有效资格均不限量。已购状态缓存在 `UserDefaults` 供离线使用，订阅到期后恢复每日额度；恢复购买使用 `AppStore.sync()`。商品未在 App Store Connect 配置时购买按钮不可用，不得以本机测试开关代替真实交易。
+9. 打印机状态通过 `/usr/bin/lpstat -v Print_To_PDF` 判断，输出必须包含 `printtopdf:`，避免误认同名的其他打印机。
+10. `DiagnosticLogger` 将应用关键事件写入 `~/Library/Application Support/Print To PDF/Diagnostics/`，达到 512 KiB 后轮转，仅保留当前和前一份日志。backend 使用安全临时文件和原子重命名写入 `.printtopdf-diagnostic-*.log`，内容仅含任务号、阶段、结果、输入来源和 PDF 字节数。
+11. “反馈”页通过 `NSSharingService.composeEmail` 请求系统邮件 App 创建邮件，正文和诊断附件由用户检查后手动发送；应用不会自动发送邮件。除 StoreKit 购买和订阅验证外，应用自身不发起其他网络连接。无法创建附件时提供复制全文、`mailto:` 和导出报告兜底。诊断报告不包含 PDF 内容，会隐去用户目录、中转目录和用户名，但错误信息仍可能含文档名。
+12. “文件转换”页通过 `NSItemProvider` 接收文件 URL，也支持 `NSOpenPanel` 多选。批量任务在后台队列读取源文件，文档排版和绘制在主线程执行：纯文本和渲染后的 Markdown 使用 AppKit 打印渲染，CSV 表格与图片使用 Core Graphics 直接生成 PDF。输出先写入目标目录中的隐藏临时 PDF，校验成功后移动为不冲突的正式文件名。原文件保留，失败时清理临时文件；完全成功显示绿色高亮，任一失败显示红色高亮。Excel、PowerPoint 和 iWork 文档不纳入直接转换支持，应通过原 App 打印。
 
 最终用户只需打包后的 App；运行产品不需要 Python、命令行开发工具或测试依赖。
 
@@ -91,7 +96,7 @@ python3 -m venv .venv
 .venv/bin/python Tests/test_backend.py
 ```
 
-原生自检覆盖 PDF 移动、字节不变、重名处理、反馈模板分段、收件地址、隐私路径替换、默认输出路径、版本及发布时间元数据、19 种语言资源加载和格式化文本，以及多页文本、DOCX、Markdown、CSV 表格和图片转 PDF。Markdown 检查标题字号、粗体、列表、代码、原生表格及标记清除；CSV 检查多页、每页表头、引号内逗号和单元格换行；图片检查 PDF 页面与源图像素宽高一致；所有转换均检查源文件不变。Python 测试覆盖安装脚本中的打印机位置说明、PPD 校验、自定义打印机图标声明及 ICNS 格式、CUPS filter 直通、发现模式、文件/标准输入、默认用户交接路径、双页 A3 横向内容、文件名清理、非 PDF 拒绝、临时文件清理及成功/失败诊断事件。当前没有 GUI 自动化测试，也没有自动执行真实安装、系统打印、邮件分享或卸载的测试。
+原生自检覆盖 PDF 移动、每日额度的预留/取消/提交、两次后拦截、跨日重置、Pro 不限量、限额打印文件保留及解锁后归档、字节不变、重名处理、反馈模板分段、收件地址、隐私路径替换、默认输出路径、版本及发布时间元数据、19 种语言资源加载和格式化文本，以及多页文本、DOCX、Markdown、CSV 表格和图片转 PDF。Markdown 检查标题字号、粗体、列表、代码、原生表格及标记清除；CSV 检查多页、每页表头、引号内逗号和单元格换行；图片检查 PDF 页面与源图像素宽高一致；所有转换均检查源文件不变。Python 测试覆盖安装脚本中的打印机位置说明、PPD 校验、自定义打印机图标声明及 ICNS 格式、CUPS filter 直通、发现模式、文件/标准输入、默认用户交接路径、双页 A3 横向内容、文件名清理、非 PDF 拒绝、临时文件清理及成功/失败诊断事件。当前没有 GUI 自动化测试，也没有自动执行真实安装、系统打印、App Store 购买/恢复/续期、邮件分享或卸载的测试；真实内购必须在商品配置后使用 App Store 沙盒账号验证。
 
 重新生成图标（会覆盖现有图标产物）：
 
@@ -150,5 +155,5 @@ python3 -m venv .venv
 - 中转根目录及每用户目录当前使用 `0777`，用于 root CUPS 与用户 App 之间的交接；backend 文件优先设为打印用户所有的 `0600`，无权限 chown 时回退为 `0644`。修改权限模型前必须同时验证两种身份下的完整交接。
 - 不要在真实中转目录手工放置敏感文件。输出目录选择也必须继续排除中转目录，防止归档逻辑自我消费。
 - 安装/卸载脚本会拒绝操作名称相同但 URI 不属于 `printtopdf:` 的打印机；不要移除这项保护。
-- App 按发行说明不联网。新增网络行为、权限或 entitlement 属于产品行为变化，需要明确说明并更新文档。
+- 文档转换和打印不上传文件；StoreKit 会连接 App Store 完成购买、恢复购买和订阅验证，应用没有自有账号体系或开发者服务器。新增其他网络行为、权限或 entitlement 属于产品行为变化，需要明确说明并更新文档。
 - 签名身份和 notarytool 凭据应由本机钥匙串/notarytool profile 管理，不要写入仓库或脚本。
