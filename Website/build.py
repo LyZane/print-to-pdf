@@ -12,7 +12,10 @@ from urllib.parse import quote
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "Website"
 OUTPUT = SOURCE / "dist"
-DOWNLOAD_URL = "https://github.com/LyZane/print-to-pdf/releases"
+APP_STORE_URL = os.environ.get(
+    "APP_STORE_URL",
+    "macappstore://search.itunes.apple.com/WebObjects/MZSearch.woa/wa/search?term=Print%20To%20PDF",
+)
 DEFAULT_SITE_URL = "https://lyzane.github.io/print-to-pdf"
 LOCALES = {
     "en": ("en", "en_US", "English"),
@@ -49,7 +52,7 @@ def load_catalog() -> tuple[dict, dict]:
     special = {
         "html_lang", "direction", "canonical", "prefix", "hreflang", "og_locale", "site_url",
         "json_ld", "language_name", "language_links", "language_chips",
-        "locale", "download_url",
+        "locale", "app_store_url",
     }
     required -= special
     for key, values in translations["strings"].items():
@@ -108,11 +111,10 @@ def render(site_url: str) -> None:
             "operatingSystem": "macOS 13.0 or later",
             "applicationCategory": "UtilitiesApplication",
             "description": strings["meta.description"][locale],
-            "downloadUrl": DOWNLOAD_URL,
+            "downloadUrl": APP_STORE_URL,
             "url": canonical,
             "inLanguage": html_lang,
             "availableLanguage": [meta[0] for meta in LOCALES.values()],
-            "sameAs": ["https://github.com/LyZane/print-to-pdf"],
         }, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
         values = {
             "html_lang": html_lang,
@@ -127,7 +129,7 @@ def render(site_url: str) -> None:
             "language_links": language_links,
             "language_chips": language_chips,
             "locale": locale,
-            "download_url": DOWNLOAD_URL,
+            "app_store_url": APP_STORE_URL,
         }
 
         def replace(match: re.Match) -> str:

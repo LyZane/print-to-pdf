@@ -26,7 +26,7 @@
 python3 Website/build.py
 ```
 
-输出目录为 `Website/dist/`，可直接部署到静态网站托管服务。默认站点地址为 `https://lyzane.github.io/print-to-pdf`，部署到其他域名时使用 `SITE_URL=https://你的域名 python3 Website/build.py` 更新规范链接和站点地图。本地预览可执行 `python3 -m http.server 8765 --directory Website/dist`。
+输出目录为 `Website/dist/`，可直接部署到静态网站托管服务。默认站点地址为 `https://lyzane.github.io/print-to-pdf`，部署到其他域名时使用 `SITE_URL=https://你的域名 python3 Website/build.py` 更新规范链接和站点地图。所有下载入口统一指向 App Store，产品正式上架后使用 `APP_STORE_URL=https://apps.apple.com/app/id你的应用ID python3 Website/build.py` 一次性更新；未配置时暂时打开 App Store 的“Print To PDF”搜索页。本地预览可执行 `python3 -m http.server 8765 --directory Website/dist`。
 
 ## 第一次使用
 
