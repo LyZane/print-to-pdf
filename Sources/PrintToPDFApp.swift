@@ -89,8 +89,8 @@ struct MainView: View {
                     .tabItem { Label("设置", systemImage: "gearshape") }
                 FileConversionView(model: model)
                     .tabItem { Label("文件转换", systemImage: "doc.badge.arrow.up") }
-                FeedbackTabView(model: model)
-                    .tabItem { Label("建议与反馈", systemImage: "bubble.left.and.bubble.right") }
+                FeedbackView(model: model)
+                    .tabItem { Label("反馈", systemImage: "bubble.left.and.bubble.right") }
             }
 
             Divider()
@@ -278,55 +278,5 @@ private struct FileConversionView: View {
             RoundedRectangle(cornerRadius: 6)
                 .fill(color.opacity(0.12))
         )
-    }
-}
-
-private struct FeedbackKindTabBar: View {
-    @Binding var selection: FeedbackKind
-
-    var body: some View {
-        HStack(spacing: 0) {
-            ForEach(FeedbackKind.allCases) { kind in
-                let isSelected = selection == kind
-                Button {
-                    selection = kind
-                } label: {
-                    VStack(spacing: 8) {
-                        Label(
-                            kind.title,
-                            systemImage: kind == .suggestion ? "lightbulb" : "wrench.and.screwdriver"
-                        )
-                        .font(.body.weight(isSelected ? .semibold : .regular))
-                        .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
-                        .frame(maxWidth: .infinity)
-                        Rectangle()
-                            .fill(isSelected ? Color.accentColor : Color.clear)
-                            .frame(height: 2)
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(isSelected ? .isSelected : [])
-            }
-        }
-        .frame(width: 320)
-        .background(alignment: .bottom) {
-            Divider()
-        }
-    }
-}
-
-private struct FeedbackTabView: View {
-    @ObservedObject var model: AppModel
-    @State private var kind: FeedbackKind = .suggestion
-
-    var body: some View {
-        VStack(spacing: 0) {
-            FeedbackKindTabBar(selection: $kind)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(24)
-
-            FeedbackView(kind: kind, model: model)
-        }
     }
 }

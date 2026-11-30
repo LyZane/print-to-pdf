@@ -15,14 +15,14 @@ Print To PDF 是一个 macOS PDF 工具：用户既可以在任意 App 的打印
 
 ## 目录与模块
 
-- `Sources/PrintToPDFApp.swift`：`@main` 入口、SwiftUI 三标签页主窗口和 `AppDelegate`。“设置”页管理保存位置、打印机、登录启动并展示版本号和发布时间；“文件转换”页接收文档拖放；“建议与反馈”页切换功能建议和故障反馈。支持 `--self-test` 与 `--background` 参数；后者启动后关闭主窗口，保留后台处理。
+- `Sources/PrintToPDFApp.swift`：`@main` 入口、SwiftUI 三标签页主窗口和 `AppDelegate`。“设置”页管理保存位置、打印机、登录启动并展示版本号和发布时间；“文件转换”页接收文档拖放；“反馈”页使用单一模板收集反馈内容。支持 `--self-test` 与 `--background` 参数；后者启动后关闭主窗口，保留后台处理。
 - `Sources/AppModel.swift`：核心状态与系统协调。负责输出目录设置、文档选择与批量转换任务、打印机状态查询、管理员安装/卸载、登录启动、系统通知、中转目录监控和关键事件日志。
 - `Sources/DocumentConverter.swift`：使用 AppKit 原生读取文档，文本通过打印渲染生成自动分页的 A4 PDF；图片通过 Core Graphics 按原始像素宽高生成无白边单页 PDF。不依赖 Office 或第三方转换引擎，不保证复杂 Word 排版与原文完全一致。
 - `Sources/CSVDocumentConverter.swift`：按 Unicode 标量解析 CSV，支持 CRLF、引号内逗号、双引号转义和单元格内换行；使用 Core Graphics 绘制带边框表格，自动列宽和行高、横向 A4 分页，并在每页重复表头。
 - `Sources/MarkdownDocumentConverter.swift`：使用系统 `PresentationIntent` 解析 Markdown 结构，生成带标题字号、粗斜体、删除线、代码、链接、列表、引用和分隔线的富文本；表格通过 `NSTextTable` 原生排版，最终沿用 AppKit A4 多页打印渲染。
 - `Sources/FileArchiver.swift`：把中转目录中的 PDF 移到输出目录；跨卷移动失败时改用复制后删除；重名时生成 `名称 2.pdf`、`名称 3.pdf` 等。此文件还包含原生 `ProductSelfTest`。
 - `Sources/Diagnostics.swift`：轮转应用日志、隐私替换、系统及 CUPS 状态采集、后端事件汇总和诊断报告生成。
-- `Sources/FeedbackView.swift`：嵌入主窗口的功能建议与故障反馈界面、两段式邮件模板、系统邮件分享、复制及导出兜底；反馈邮箱为 `lyzane.it@gmail.com`。
+- `Sources/FeedbackView.swift`：嵌入主窗口的统一反馈界面、两段式邮件模板、系统邮件分享、复制及导出兜底；反馈邮箱为 `lyzane.it@gmail.com`。
 - `Sources/LoginItemManager.swift`：写入或删除 `~/Library/LaunchAgents/com.printtopdf.app.plist`，以 `--background` 参数注册下次登录启动；不会立即重复启动当前 App。
 - `Resources/printtopdf`：CUPS backend。处理发现模式、文件或标准输入、PDF 头校验、文件名清理、安全临时文件和原子重命名；每次任务还写入不含标题的隐藏诊断事件。
 - `Resources/printtopdf.ppd`：CUPS 打印机描述。纸张范围为 Letter、Legal、Tabloid、A0–A5，默认 A4；`application/pdf` 使用 `gziptoany` 直通；通过 `APPrinterIconPath` 使用 `/Library/Printers/Icons/Print To PDF.icns` 作为系统打印机图标。
@@ -49,7 +49,7 @@ Print To PDF 是一个 macOS PDF 工具：用户既可以在任意 App 的打印
 6. `AppModel` 从 `UserDefaults` 的 `OutputFolder` 读取目标目录，未设置时默认创建并使用桌面的 `PrintToPDF` 文件夹。`FileArchiver` 移动 PDF 并处理重名，随后发送系统通知，并通过 `osascript` 的 Finder Apple Events 打开 Finder 选中最终保存的 PDF（一次归档多个文件时选中最后一个）。首次定位可能请求 Finder 自动化授权，失败不影响已保存文件。输出目录不能设置为中转根目录或其子目录。
 7. 打印机状态通过 `/usr/bin/lpstat -v Print_To_PDF` 判断，输出必须包含 `printtopdf:`，避免误认同名的其他打印机。
 8. `DiagnosticLogger` 将应用关键事件写入 `~/Library/Application Support/Print To PDF/Diagnostics/`，达到 512 KiB 后轮转，仅保留当前和前一份日志。backend 使用安全临时文件和原子重命名写入 `.printtopdf-diagnostic-*.log`，内容仅含任务号、阶段、结果、输入来源和 PDF 字节数。
-9. “建议与反馈”页通过 `NSSharingService.composeEmail` 请求系统邮件 App 创建邮件，正文和诊断附件由用户检查后手动发送；应用自身不联网。无法创建附件时提供复制全文、`mailto:` 和导出报告兜底。诊断报告不包含 PDF 内容，会隐去用户目录、中转目录和用户名，但错误信息仍可能含文档名。
+9. “反馈”页通过 `NSSharingService.composeEmail` 请求系统邮件 App 创建邮件，正文和诊断附件由用户检查后手动发送；应用自身不联网。无法创建附件时提供复制全文、`mailto:` 和导出报告兜底。诊断报告不包含 PDF 内容，会隐去用户目录、中转目录和用户名，但错误信息仍可能含文档名。
 10. “文件转换”页通过 `NSItemProvider` 接收文件 URL，也支持 `NSOpenPanel` 多选。批量任务在后台队列读取源文件，文档排版和绘制在主线程执行：纯文本和渲染后的 Markdown 使用 AppKit 打印渲染，CSV 表格与图片使用 Core Graphics 直接生成 PDF。输出先写入目标目录中的隐藏临时 PDF，校验成功后移动为不冲突的正式文件名。原文件保留，失败时清理临时文件；完全成功显示绿色高亮，任一失败显示红色高亮。Excel、PowerPoint 和 iWork 文档不纳入直接转换支持，应通过原 App 打印。
 
 最终用户只需打包后的 App；运行产品不需要 Python、命令行开发工具或测试依赖。

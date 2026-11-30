@@ -90,22 +90,13 @@ enum ProductSelfTest {
                 throw NSError(domain: "ProductSelfTest", code: 3)
             }
 
-            let suggestion = FeedbackEmail.body(
-                kind: .suggestion,
-                description: "增加批量处理",
-                steps: "",
-                expectation: "",
-                diagnosticsAttached: true
-            )
-            let issue = FeedbackEmail.body(
-                kind: .issue,
+            let feedback = FeedbackEmail.body(
                 description: "打印后没有文件",
-                steps: "选择打印机并打印",
-                expectation: "保存 PDF",
                 diagnosticsAttached: true
             )
-            guard suggestion.contains("【用户说明】"), suggestion.contains("【协助分析的信息】"),
-                  issue.contains("选择打印机并打印"), issue.contains("保存 PDF"),
+            guard feedback.contains("【用户说明】"), feedback.contains("反馈内容：\n打印后没有文件"),
+                  feedback.contains("【协助分析的信息】"),
+                  !feedback.contains("反馈类型"), !feedback.contains("复现步骤"), !feedback.contains("期望结果"),
                   FeedbackEmail.recipient == "lyzane.it@gmail.com" else {
                 throw NSError(domain: "ProductSelfTest", code: 4)
             }

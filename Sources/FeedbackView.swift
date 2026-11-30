@@ -1,36 +1,15 @@
 import AppKit
 import SwiftUI
 
-enum FeedbackKind: String, CaseIterable, Identifiable {
-    case suggestion
-    case issue
-
-    var id: String { rawValue }
-    var title: String { self == .suggestion ? "功能建议" : "故障反馈" }
-    var descriptionPrompt: String {
-        self == .suggestion ? "请描述希望增加或改进的功能，以及它能解决什么问题。" : "请描述遇到的问题、出现时间和实际结果。"
-    }
-}
-
 enum FeedbackEmail {
     static let recipient = "lyzane.it@gmail.com"
 
-    static func subject(kind: FeedbackKind) -> String {
-        "Print To PDF \(kind.title) - \(AppInfo.shortVersion)"
+    static var subject: String {
+        "Print To PDF 反馈 - \(AppInfo.shortVersion)"
     }
 
-    static func body(
-        kind: FeedbackKind,
-        description: String,
-        steps: String,
-        expectation: String,
-        diagnosticsAttached: Bool
-    ) -> String {
-        var userSection = "反馈类型：\(kind.title)\n\n情况说明：\n\(description.trimmingCharacters(in: .whitespacesAndNewlines))"
-        if kind == .issue {
-            userSection += "\n\n复现步骤：\n\(steps.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "未填写" : steps.trimmingCharacters(in: .whitespacesAndNewlines))"
-            userSection += "\n\n期望结果：\n\(expectation.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "未填写" : expectation.trimmingCharacters(in: .whitespacesAndNewlines))"
-        }
+    static func body(description: String, diagnosticsAttached: Bool) -> String {
+        let userSection = "反馈内容：\n\(description.trimmingCharacters(in: .whitespacesAndNewlines))"
         let diagnosticSection = diagnosticsAttached
             ? "诊断报告已作为“Print-To-PDF-Diagnostic.txt”附件提供。报告不包含 PDF 内容，请在发送前检查。"
             : "用户选择不提供诊断报告。"
@@ -39,12 +18,9 @@ enum FeedbackEmail {
 }
 
 struct FeedbackView: View {
-    let kind: FeedbackKind
     @ObservedObject var model: AppModel
 
     @State private var description = ""
-    @State private var steps = ""
-    @State private var expectation = ""
     @State private var includeDiagnostics = true
     @State private var isDiagnosticReportExpanded = false
     @State private var diagnosticReport = ""
@@ -56,13 +32,12 @@ struct FeedbackView: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    VStack(alignment: .leading, spacing: 16) {
-                        field(title: kind == .suggestion ? "建议内容（必填）" : "问题说明（必填）", prompt: kind.descriptionPrompt, text: $description, height: 90)
-                        if kind == .issue {
-                            field(title: "复现步骤", prompt: "例如：1. 打开… 2. 选择 Print To PDF… 3. 点击打印…", text: $steps, height: 80)
-                            field(title: "期望结果", prompt: "你原本希望发生什么？", text: $expectation, height: 60)
-                        }
-                    }
+                    field(
+                        title: "反馈内容（必填）",
+                        prompt: "请描述你的建议或遇到的问题。",
+                        text: $description,
+                        height: 140
+                    )
 
                     GroupBox {
                         VStack(alignment: .leading, spacing: 12) {
@@ -89,7 +64,6 @@ struct FeedbackView: View {
                                                     .frame(maxWidth: .infinity, alignment: .leading)
                                             }
                                             .frame(height: 160)
-                                            .id(kind)
                                         }
                                     }
                                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -162,7 +136,7 @@ struct FeedbackView: View {
             .padding(.vertical, 16)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .task(id: kind) {
+        .task {
             let outputFolder = model.outputFolder
             let launchAtLogin = model.launchAtLogin
             let printerInstalled = model.printerInstalled
@@ -175,7 +149,7 @@ struct FeedbackView: View {
             }.value
             diagnosticReport = report
             isGenerating = false
-            DiagnosticLogger.record("feedback.report.generated", details: ["kind": kind.rawValue])
+            DiagnosticLogger.record("feedback.report.generated")
         }
     }
 
@@ -208,13 +182,7 @@ struct FeedbackView: View {
     }
 
     private var mailBody: String {
-        FeedbackEmail.body(
-            kind: kind,
-            description: description,
-            steps: steps,
-            expectation: expectation,
-            diagnosticsAttached: includeDiagnostics
-        )
+        FeedbackEmail.body(description: description, diagnosticsAttached: includeDiagnostics)
     }
 
     private func send() {
@@ -237,11 +205,11 @@ struct FeedbackView: View {
                 return
             }
             service.recipients = [FeedbackEmail.recipient]
-            service.subject = FeedbackEmail.subject(kind: kind)
+            service.subject = FeedbackEmail.subject
             mailService = service
             service.perform(withItems: items)
             statusMessage = "已请求系统邮件 App 创建邮件。请检查收件人、正文和附件，然后手动发送。"
-            DiagnosticLogger.record("feedback.mail.requested", details: ["kind": kind.rawValue, "diagnostics": includeDiagnostics ? "yes" : "no"])
+            DiagnosticLogger.record("feedback.mail.requested", details: ["diagnostics": includeDiagnostics ? "yes" : "no"])
         } catch {
             statusMessage = "无法准备反馈邮件：\(error.localizedDescription)。可使用“复制全部内容”手动发送。"
         }
@@ -253,7 +221,7 @@ struct FeedbackView: View {
         components.scheme = "mailto"
         components.path = FeedbackEmail.recipient
         components.queryItems = [
-            URLQueryItem(name: "subject", value: FeedbackEmail.subject(kind: kind)),
+            URLQueryItem(name: "subject", value: FeedbackEmail.subject),
             URLQueryItem(name: "body", value: "请在此处粘贴已复制的反馈内容和诊断报告。")
         ]
         if let url = components.url {

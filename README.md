@@ -69,4 +69,4 @@ PDF 会自动保存，并在“访达”中打开所在文件夹、选中文件�
 
 ## 需要帮助？
 
-可以在 App 的 **“建议与反馈”** 页提交 **“功能建议”** 或 **“故障反馈”**，也可以发送邮件至 [lyzane.it@gmail.com](mailto:lyzane.it@gmail.com)。
+可以在 App 的 **“反馈”** 页填写反馈内容并发送，也可以发送邮件至 [lyzane.it@gmail.com](mailto:lyzane.it@gmail.com)。
