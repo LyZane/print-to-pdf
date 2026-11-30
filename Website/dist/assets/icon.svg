@@ -1,0 +1,73 @@
+<svg viewBox="66 74 886 886" xmlns="http://www.w3.org/2000/svg" width="1024" height="1024">
+  <title>Print To PDF</title>
+  <desc>Square Print To PDF app icon source without rounded corners or outer padding.</desc>
+  <defs>
+    <linearGradient id="app-bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#63d5ff" />
+      <stop offset="0.38" stop-color="#3989fa" />
+      <stop offset="0.7" stop-color="#4a59ed" />
+      <stop offset="1" stop-color="#b64deb" />
+    </linearGradient>
+    <linearGradient id="app-gloss" x1="0" y1="0" x2="0.9" y2="1">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0.2" />
+      <stop offset="0.48" stop-color="#ffffff" stop-opacity="0" />
+      <stop offset="1" stop-color="#2114ac" stop-opacity="0.18" />
+    </linearGradient>
+    <linearGradient id="paper" x1="0" y1="0" x2="0.3" y2="1">
+      <stop offset="0" stop-color="#ffffff" />
+      <stop offset="0.72" stop-color="#f0f3ff" />
+      <stop offset="1" stop-color="#c9d5f2" />
+    </linearGradient>
+    <linearGradient id="printer" x1="0" y1="0" x2="0.78" y2="1">
+      <stop offset="0" stop-color="#ffffff" />
+      <stop offset="0.52" stop-color="#e8ecfb" />
+      <stop offset="1" stop-color="#aebce4" />
+    </linearGradient>
+    <linearGradient id="slot" x1="0" y1="0" x2="0.7" y2="1">
+      <stop offset="0" stop-color="#555c70" />
+      <stop offset="1" stop-color="#171d31" />
+    </linearGradient>
+    <linearGradient id="image-box" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#c9d8fb" />
+      <stop offset="1" stop-color="#7399ed" />
+    </linearGradient>
+    <linearGradient id="red-label" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ff514c" />
+      <stop offset="1" stop-color="#be1024" />
+    </linearGradient>
+    <linearGradient id="green-light" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8aff21" />
+      <stop offset="1" stop-color="#26b900" />
+    </linearGradient>
+    <linearGradient id="fold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffffff" />
+      <stop offset="1" stop-color="#b9c5e8" />
+    </linearGradient>
+    <linearGradient id="shadow-fade" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#111a35" stop-opacity="0.36" />
+      <stop offset="1" stop-color="#111a35" stop-opacity="0" />
+    </linearGradient>
+  </defs>
+  <rect x="66" y="74" width="886" height="886" fill="url(#app-bg)" />
+  <rect x="66" y="74" width="886" height="886" fill="url(#app-gloss)" />
+  <g>
+    <path d="M274 391 Q279 365 309 364 H715 Q744 365 750 392 L760 462 Q761 477 744 477 H278 Q259 477 261 460 Z" fill="url(#slot)" stroke="#a9b7e0" stroke-opacity="0.62" stroke-width="3" />
+    <path d="M327 206 Q327 172 360 172 H658 Q691 172 691 206 V494 H327 Z" fill="url(#paper)" />
+    <rect x="376" y="219" width="268" height="131" rx="13" fill="url(#image-box)" />
+    <path d="M378 346 L456 283 Q473 269 487 282 L535 328 L555 315 Q567 307 579 316 L622 350 H389 Z" fill="#d6e2ff" fill-opacity="0.72" />
+    <circle cx="576" cy="269" r="21" fill="#e2eaff" fill-opacity="0.9" />
+    <rect x="376" y="375" width="268" height="22" rx="11" fill="#8ca8e3" opacity="0.88" />
+    <rect x="376" y="415" width="217" height="22" rx="11" fill="#829fda" opacity="0.84" />
+    <path d="M168 521 Q168 428 263 428 H757 Q850 428 850 521 V694 Q850 771 773 771 H245 Q168 771 168 694 Z" fill="url(#printer)" />
+    <path d="M168 518 Q168 428 263 428 H757 Q850 428 850 518 Q850 551 816 559 H203 Q168 551 168 518 Z" fill="#f9faff" />
+    <path d="M251 671 Q251 635 289 634 H736 Q765 635 765 671 V735 Q765 750 748 750 H267 Q251 750 251 735 Z" fill="url(#slot)" stroke="#98a8d6" stroke-opacity="0.68" stroke-width="3" />
+    <path d="M328 635 H697 L727 774 L307 781 Z" fill="url(#shadow-fade)" />
+    <circle cx="758" cy="596" r="17" fill="#2a9e12" opacity="0.48" />
+    <circle cx="758" cy="596" r="16" fill="url(#green-light)" stroke="#36a900" stroke-width="1.5" />
+    <path d="M326 633 H699 L727 774 Q730 790 716 802 L648 866 Q632 886 607 886 H311 Q268 886 273 842 Z" fill="url(#paper)" />
+    <path d="M344 696 Q348 678 367 678 H652 Q670 678 676 696 L696 815 Q700 835 681 838 H341 Q318 838 318 817 Z" fill="url(#red-label)" />
+    <text x="508" y="805" text-anchor="middle" fill="#ffffff" font-family="Arial, Helvetica, sans-serif" font-size="131" font-weight="700" letter-spacing="1">PDF</text>
+    <path d="M648 866 Q662 842 664 821 Q666 795 688 789 L727 786 Q727 794 716 803 L648 866 Z" fill="url(#fold)" />
+    <path d="M647 866 Q662 839 665 817" fill="none" stroke="#9aa9d0" stroke-opacity="0.42" stroke-width="3" />
+  </g>
+</svg>

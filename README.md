@@ -18,6 +18,16 @@
   <img src="Assets/poster.jpg" alt="Print To PDF：将任何内容打印为 PDF" width="560">
 </p>
 
+## 产品网站
+
+`Website/` 包含与 App 相同的 19 种语言的响应式产品官网，提供独立语言页面、语言菜单、SEO 元数据、站点地图和社交分享卡片。无需 Node.js 或前端依赖，执行以下命令即可重新生成静态站：
+
+```sh
+python3 Website/build.py
+```
+
+输出目录为 `Website/dist/`，可直接部署到静态网站托管服务。默认站点地址为 `https://lyzane.github.io/print-to-pdf`，部署到其他域名时使用 `SITE_URL=https://你的域名 python3 Website/build.py` 更新规范链接和站点地图。本地预览可执行 `python3 -m http.server 8765 --directory Website/dist`。
+
 ## 第一次使用
 
 1. 点击上方的 **下载按钮**，解压下载的 ZIP 文件，并打开解压出的同名文件夹。

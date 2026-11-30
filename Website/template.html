@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="{{html_lang}}" dir="{{direction}}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{meta.title}}</title>
+  <meta name="description" content="{{meta.description}}">
+  <meta name="theme-color" content="#f6f7fb">
+  <meta name="color-scheme" content="light">
+  <link rel="canonical" href="{{canonical}}">
+  <link rel="icon" href="{{prefix}}assets/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="{{prefix}}assets/icon-1024.png">
+  <link rel="stylesheet" href="{{prefix}}assets/styles.css">
+{{hreflang}}
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Print To PDF">
+  <meta property="og:locale" content="{{og_locale}}">
+  <meta property="og:title" content="{{meta.title}}">
+  <meta property="og:description" content="{{meta.description}}">
+  <meta property="og:url" content="{{canonical}}">
+  <meta property="og:image" content="{{site_url}}/assets/social-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Print To PDF for macOS">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">{{json_ld}}</script>
+</head>
+<body>
+  <a class="skip-link" href="#main">{{a11y.skip}}</a>
+  <div class="ambient ambient-one" aria-hidden="true"></div>
+  <div class="ambient ambient-two" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <div class="container nav-wrap">
+      <a class="brand" href="{{prefix}}{{locale}}/" aria-label="Print To PDF home">
+        <img src="{{prefix}}assets/icon.svg" alt="" width="38" height="38">
+        <span>Print To PDF</span>
+      </a>
+      <nav class="main-nav" aria-label="{{a11y.navigation}}">
+        <a href="#features">{{nav.features}}</a>
+        <a href="#how">{{nav.how}}</a>
+        <a href="#privacy">{{nav.privacy}}</a>
+      </nav>
+      <div class="nav-actions">
+        <details class="language-picker">
+          <summary aria-label="{{a11y.language}}">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3c3 3.4 3 14.6 0 18M12 3c-3 3.4-3 14.6 0 18"></path></svg>
+            <span>{{language_name}}</span>
+            <svg class="chevron" viewBox="0 0 12 8" aria-hidden="true"><path d="m1 1.5 5 5 5-5"></path></svg>
+          </summary>
+          <div class="language-menu">
+{{language_links}}
+          </div>
+        </details>
+        <a class="button button-small button-dark" href="{{download_url}}">{{nav.download}}</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero container">
+      <div class="hero-copy">
+        <div class="eyebrow"><span class="status-dot"></span>{{hero.eyebrow}}</div>
+        <h1>{{hero.title}}</h1>
+        <p class="hero-subtitle">{{hero.subtitle}}</p>
+        <div class="hero-actions">
+          <a class="button button-primary" href="{{download_url}}">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 5-5m-5 5-5-5M5 18v3h14v-3"></path></svg>
+            {{hero.download}}
+          </a>
+          <a class="button button-ghost" href="https://github.com/LyZane/print-to-pdf" rel="noopener">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 22v-3.9c.04-1-.35-1.96-1.1-2.6 3.6-.4 7.1-1.8 7.1-7.5 0-1.7-.6-3-1.5-4.1.2-.4.7-2-.1-4 0 0-1.2-.4-4.1 1.6a14 14 0 0 0-7.5 0C4.9-.5 3.7-.1 3.7-.1c-.8 2-.3 3.6-.1 4-.9 1.1-1.5 2.4-1.5 4.1 0 5.7 3.5 7.1 7 7.5-.5.5-.9 1.3-1 2.2-.9.4-3.1 1.1-4.4-1.3-.8-1.3-2.2-1.4-2.2-1.4-1.4 0-.1.9-.1.9 1 .5 1.6 2.1 1.6 2.1.9 2.6 5.1 1.7 5.1 1.7V22"></path></svg>
+            GitHub
+          </a>
+        </div>
+        <p class="hero-note">{{hero.note}}</p>
+        <div class="hero-proof" aria-label="{{a11y.highlights}}">
+          <span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4 10 4 4 8-8"></path></svg>{{hero.proof_private}}</span>
+          <span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4 10 4 4 8-8"></path></svg>{{hero.proof_native}}</span>
+          <span><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m4 10 4 4 8-8"></path></svg>{{hero.proof_universal}}</span>
+        </div>
+      </div>
+
+      <div class="hero-visual" aria-label="{{a11y.preview}}">
+        <div class="visual-glow" aria-hidden="true"></div>
+        <div class="app-window">
+          <div class="window-topbar">
+            <div class="window-dots" aria-hidden="true"><i></i><i></i><i></i></div>
+            <div class="window-title">Print To PDF</div>
+            <div class="window-version">1.1.0</div>
+          </div>
+          <div class="window-tabs">
+            <span class="active"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2 8.6 8.6 2 10l6.6 1.4L10 18l1.4-6.6L18 10l-6.6-1.4Z"></path></svg>{{app.tab.settings}}</span>
+            <span>{{app.tab.conversion}}</span>
+            <span>{{app.tab.feedback}}</span>
+          </div>
+          <div class="window-content">
+            <div class="mock-card">
+              <div class="mock-label"><span class="mock-icon folder-icon"></span>{{app.settings.save_location}}</div>
+              <div class="mock-path">~/Desktop/PrintToPDF</div>
+              <div class="mock-button">{{app.settings.choose_folder}}</div>
+            </div>
+            <div class="mock-card printer-card">
+              <div class="printer-status"><span class="status-dot"></span>{{app.settings.printer_installed}}</div>
+              <p>{{app.status.printer_ready}}</p>
+              <div class="printer-row"><span class="mock-button primary-mock">{{app.settings.reinstall}}</span><span class="mock-button">{{app.settings.uninstall}}</span></div>
+            </div>
+            <div class="mock-card login-card"><span class="mock-check">✓</span>{{app.settings.launch_at_login}}</div>
+          </div>
+        </div>
+        <div class="float-card pdf-float" aria-hidden="true"><span>PDF</span><div><b>Document.pdf</b><small>2.4 MB</small></div><i>✓</i></div>
+        <div class="float-card private-float" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2 4 5v6c0 5 3.4 9.1 8 11 4.6-1.9 8-6 8-11V5Z"></path><path d="m8 12 2.5 2.5L16 9"></path></svg><b>{{hero.badge_private}}</b></div>
+      </div>
+    </section>
+
+    <section class="trust-strip">
+      <div class="container trust-inner">
+        <span>{{trust.caption}}</span>
+        <div class="format-list" aria-label="{{a11y.formats}}"><b>DOCX</b><b>RTF</b><b>TXT</b><b>MD</b><b>CSV</b><b>PNG</b><b>JPG</b><b>HEIC</b></div>
+      </div>
+    </section>
+
+    <section class="section container" id="features">
+      <div class="section-heading">
+        <div class="eyebrow">{{features.eyebrow}}</div>
+        <h2>{{features.title}}</h2>
+        <p>{{features.subtitle}}</p>
+      </div>
+      <div class="feature-grid">
+        <article class="feature-card feature-wide print-feature">
+          <div class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8V3h10v5M7 17H4V9h16v8h-3M7 14h10v7H7Z"></path><path d="M17 11h.01"></path></svg></div>
+          <h3>{{feature.print.title}}</h3>
+          <p>{{feature.print.body}}</p>
+          <div class="print-flow" aria-hidden="true"><span>Any app</span><i>⌘ P</i><span class="flow-arrow">→</span><span>Print To PDF</span><span class="flow-arrow">→</span><b>PDF</b></div>
+        </article>
+        <article class="feature-card privacy-card">
+          <div class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 4 5v6c0 5 3.4 9.1 8 11 4.6-1.9 8-6 8-11V5Z"></path><path d="m8 12 2.5 2.5L16 9"></path></svg></div>
+          <h3>{{feature.private.title}}</h3>
+          <p>{{feature.private.body}}</p>
+          <div class="local-pill"><span class="status-dot"></span>100% on-device</div>
+        </article>
+        <article class="feature-card convert-feature">
+          <div class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H5v20h14V7Z"></path><path d="M14 2v5h5M8 13h8M8 17h5"></path></svg></div>
+          <h3>{{feature.convert.title}}</h3>
+          <p>{{feature.convert.body}}</p>
+          <div class="mini-formats" aria-hidden="true"><span>DOC</span><span>MD</span><span>CSV</span><span>IMG</span><b>↓</b><strong>PDF</strong></div>
+        </article>
+        <article class="feature-card">
+          <div class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2M5 3 2 6m17-3 3 3"></path></svg></div>
+          <h3>{{feature.background.title}}</h3>
+          <p>{{feature.background.body}}</p>
+        </article>
+        <article class="feature-card">
+          <div class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4ZM4 10h16M9 5v14M14 5v14"></path></svg></div>
+          <h3>{{feature.formats.title}}</h3>
+          <p>{{feature.formats.body}}</p>
+        </article>
+        <article class="feature-card">
+          <div class="feature-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3c3 3.4 3 14.6 0 18M12 3c-3 3.4-3 14.6 0 18"></path></svg></div>
+          <h3>{{feature.global.title}}</h3>
+          <p>{{feature.global.body}}</p>
+          <div class="language-dots" aria-hidden="true"><span>EN</span><span>中文</span><span>日本語</span><span>한국어</span><span>FR</span><span>ع</span><span>+13</span></div>
+        </article>
+      </div>
+    </section>
+
+    <section class="section how-section" id="how">
+      <div class="container">
+        <div class="section-heading align-start">
+          <div class="eyebrow">{{how.eyebrow}}</div>
+          <h2>{{how.title}}</h2>
+          <p>{{how.subtitle}}</p>
+        </div>
+        <div class="steps">
+          <article class="step"><div class="step-number">01</div><div class="step-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 5-5m-5 5-5-5M5 18v3h14v-3"></path></svg></div><h3>{{how.step1.title}}</h3><p>{{how.step1.body}}</p></article>
+          <article class="step"><div class="step-number">02</div><div class="step-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8V3h10v5M7 17H4V9h16v8h-3M7 14h10v7H7Z"></path></svg></div><h3>{{how.step2.title}}</h3><p>{{how.step2.body}}</p></article>
+          <article class="step"><div class="step-number">03</div><div class="step-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H5v20h14V7Z"></path><path d="M14 2v5h5m-6 7 2 2 4-4"></path></svg></div><h3>{{how.step3.title}}</h3><p>{{how.step3.body}}</p></article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section container" id="privacy">
+      <div class="privacy-panel">
+        <div class="privacy-copy">
+          <div class="eyebrow eyebrow-light">{{privacy.eyebrow}}</div>
+          <h2>{{privacy.title}}</h2>
+          <p>{{privacy.body}}</p>
+          <a href="https://github.com/LyZane/print-to-pdf" rel="noopener">{{privacy.link}}<span aria-hidden="true">↗</span></a>
+        </div>
+        <div class="privacy-points">
+          <div><span>01</span><p>{{privacy.point1}}</p></div>
+          <div><span>02</span><p>{{privacy.point2}}</p></div>
+          <div><span>03</span><p>{{privacy.point3}}</p></div>
+        </div>
+        <div class="privacy-orbit" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2 4 5v6c0 5 3.4 9.1 8 11 4.6-1.9 8-6 8-11V5Z"></path><path d="m8 12 2.5 2.5L16 9"></path></svg></div>
+      </div>
+    </section>
+
+    <section class="section container languages-section">
+      <div class="section-heading">
+        <div class="eyebrow">{{languages.eyebrow}}</div>
+        <h2>{{languages.title}}</h2>
+        <p>{{languages.body}}</p>
+      </div>
+      <div class="language-cloud">
+{{language_chips}}
+      </div>
+    </section>
+
+    <section class="container final-cta-wrap">
+      <div class="final-cta">
+        <img src="{{prefix}}assets/icon.svg" alt="" width="86" height="86">
+        <h2>{{cta.title}}</h2>
+        <p>{{cta.body}}</p>
+        <a class="button button-light" href="{{download_url}}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m0 0 5-5m-5 5-5-5M5 18v3h14v-3"></path></svg>{{cta.button}}</a>
+        <small>{{cta.note}}</small>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand"><a class="brand" href="{{prefix}}{{locale}}/"><img src="{{prefix}}assets/icon.svg" alt="" width="30" height="30"><span>Print To PDF</span></a><p>{{footer.tagline}}</p></div>
+      <div class="footer-links"><a href="https://github.com/LyZane/print-to-pdf" rel="noopener">GitHub</a><a href="mailto:lyzane.it@gmail.com">{{footer.contact}}</a><a href="#main">{{footer.top}} ↑</a></div>
+    </div>
+    <div class="container footer-bottom"><span>© 2026 Print To PDF</span><span>{{footer.made}}</span></div>
+  </footer>
+  <script src="{{prefix}}assets/site.js" defer></script>
+</body>
+</html>

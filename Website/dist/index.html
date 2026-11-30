@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Print To PDF for macOS</title>
+  <meta name="description" content="Print anything to PDF and convert documents privately on your Mac.">
+  <meta name="theme-color" content="#f6f7fb">
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/styles.css">
+  <link rel="alternate" hreflang="x-default" href="https://lyzane.github.io/print-to-pdf/">
+  <link rel="alternate" hreflang="en" href="https://lyzane.github.io/print-to-pdf/en/">
+  <link rel="alternate" hreflang="zh-Hans" href="https://lyzane.github.io/print-to-pdf/zh-Hans/">
+  <link rel="alternate" hreflang="zh-Hant" href="https://lyzane.github.io/print-to-pdf/zh-Hant/">
+  <link rel="alternate" hreflang="ja" href="https://lyzane.github.io/print-to-pdf/ja/">
+  <link rel="alternate" hreflang="ko" href="https://lyzane.github.io/print-to-pdf/ko/">
+  <link rel="alternate" hreflang="fr" href="https://lyzane.github.io/print-to-pdf/fr/">
+  <link rel="alternate" hreflang="de" href="https://lyzane.github.io/print-to-pdf/de/">
+  <link rel="alternate" hreflang="es" href="https://lyzane.github.io/print-to-pdf/es/">
+  <link rel="alternate" hreflang="pt-BR" href="https://lyzane.github.io/print-to-pdf/pt-BR/">
+  <link rel="alternate" hreflang="it" href="https://lyzane.github.io/print-to-pdf/it/">
+  <link rel="alternate" hreflang="ru" href="https://lyzane.github.io/print-to-pdf/ru/">
+  <link rel="alternate" hreflang="ar" href="https://lyzane.github.io/print-to-pdf/ar/">
+  <link rel="alternate" hreflang="nl" href="https://lyzane.github.io/print-to-pdf/nl/">
+  <link rel="alternate" hreflang="pl" href="https://lyzane.github.io/print-to-pdf/pl/">
+  <link rel="alternate" hreflang="tr" href="https://lyzane.github.io/print-to-pdf/tr/">
+  <link rel="alternate" hreflang="th" href="https://lyzane.github.io/print-to-pdf/th/">
+  <link rel="alternate" hreflang="vi" href="https://lyzane.github.io/print-to-pdf/vi/">
+  <link rel="alternate" hreflang="id" href="https://lyzane.github.io/print-to-pdf/id/">
+  <link rel="alternate" hreflang="hi" href="https://lyzane.github.io/print-to-pdf/hi/">
+  <style>
+    .redirect { min-height: 100vh; display: grid; place-items: center; padding: 30px; text-align: center; }
+    .redirect img { width: 86px; height: 86px; margin: 0 auto 20px; border-radius: 20px; box-shadow: var(--shadow); }
+    .redirect h1 { font-size: 32px; margin-bottom: 12px; }
+    .redirect p { color: var(--muted); }
+    .redirect-links { display: flex; justify-content: center; flex-wrap: wrap; gap: 10px; margin-top: 25px; }
+  </style>
+</head>
+<body>
+  <main class="redirect">
+    <div>
+      <img src="assets/icon.svg" alt="Print To PDF">
+      <h1>Print To PDF</h1>
+      <p>The simple, private way to create PDFs on your Mac.</p>
+      <div class="redirect-links"><a class="button button-primary" id="continue" href="en/">Continue to website</a><a class="button button-ghost" href="zh-Hans/">简体中文</a></div>
+    </div>
+  </main>
+  <script>
+    (() => {
+      const aliases = {"zh-cn":"zh-Hans","zh-sg":"zh-Hans","zh-hans":"zh-Hans","zh-tw":"zh-Hant","zh-hk":"zh-Hant","zh-hant":"zh-Hant","pt":"pt-BR","pt-br":"pt-BR","pt-pt":"pt-BR"};
+      const supported = new Set(["en","zh-Hans","zh-Hant","ja","ko","fr","de","es","pt-BR","it","ru","ar","nl","pl","tr","th","vi","id","hi"]);
+      const preferred = navigator.languages || [navigator.language || "en"];
+      let destination = "en";
+      for (const language of preferred) {
+        const lower = language.toLowerCase();
+        const base = lower.split("-")[0];
+        const candidate = aliases[lower] || [...supported].find((item) => item.toLowerCase() === lower) || [...supported].find((item) => item.toLowerCase() === base);
+        if (candidate) { destination = candidate; break; }
+      }
+      const url = destination + "/" + location.hash;
+      document.getElementById("continue").href = url;
+      if (!location.hash) location.replace(url);
+    })();
+  </script>
+</body>
+</html>

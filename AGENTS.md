@@ -39,6 +39,7 @@ Print To PDF 是一个 macOS PDF 工具：用户既可以在任意 App 的打印
 - `entitlements.plist`：正式签名使用的 Apple Events 自动化 entitlement。
 - `build.sh`：通用二进制构建、App 组装、ad hoc 签名及完整自动测试。
 - `sign_release.sh`：Developer ID 签名、公证、staple 和 ZIP 重建。
+- `Website/`：全球产品官网。`template.html` 和 `styles.css` 定义页面与响应式/RTL 布局，`translations.json` 包含与 App 相同的 19 种语言的营销文案，`build.py` 复用 App 界面翻译并生成独立语言页面、hreflang、JSON-LD、站点地图和 robots.txt，`social-card.png` 是社交分享卡片，`dist/` 是可部署的生成结果。
 - `使用说明.txt`、`发行说明.txt`：面向用户的中文操作和发布说明；行为变化时同步更新。
 - `build/`、`dist/`：构建产物。`build.sh` 会删除并重建 `build/` 与 `dist/Print To PDF.app`。
 - `verify_app/`：现有的一份 App 副本，当前构建和发布脚本没有引用它。功能修改应改上述源文件，不要直接改打包后的 App。
@@ -107,6 +108,7 @@ python3 -m venv .venv
 - 文件归档逻辑优先扩展原生 `ProductSelfTest`；CUPS/PPD/backend 行为放入 Python 集成测试。
 - 修改 Swift、PPD、backend 或打包资源后，至少运行完整的 `./build.sh`，因为它同时验证两种架构、签名、plist 和现有测试。
 - 真实安装、打印、后台归档和卸载仍需在 macOS 上手工验证；发行说明特别要求发布前在未安装开发证书的另一台 Mac 上验证这些流程。
+- 修改网站模板、样式或文案后执行 `python3 Website/build.py`，该命令会校验翻译覆盖并重新生成 `Website/dist/`；使用 `python3 Website/build.py --check` 可单独检查输出。站点正式域名通过 `SITE_URL` 环境变量传入，默认使用仓库对应的 GitHub Pages 地址。还应通过真实浏览器检查桌面、手机及阿拉伯语 RTL 页面。
 
 ## 发布流程
 
