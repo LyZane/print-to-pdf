@@ -303,6 +303,41 @@ private struct FileConversionView: View {
     }
 }
 
+private struct FeedbackKindTabBar: View {
+    @Binding var selection: FeedbackKind
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(FeedbackKind.allCases) { kind in
+                let isSelected = selection == kind
+                Button {
+                    selection = kind
+                } label: {
+                    VStack(spacing: 8) {
+                        Label(
+                            kind.title,
+                            systemImage: kind == .suggestion ? "lightbulb" : "wrench.and.screwdriver"
+                        )
+                        .font(.body.weight(isSelected ? .semibold : .regular))
+                        .foregroundStyle(isSelected ? Color.accentColor : Color.secondary)
+                        .frame(maxWidth: .infinity)
+                        Rectangle()
+                            .fill(isSelected ? Color.accentColor : Color.clear)
+                            .frame(height: 2)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+            }
+        }
+        .frame(width: 320)
+        .background(alignment: .bottom) {
+            Divider()
+        }
+    }
+}
+
 private struct FeedbackTabView: View {
     @ObservedObject var model: AppModel
     @State private var kind: FeedbackKind = .suggestion
@@ -320,14 +355,7 @@ private struct FeedbackTabView: View {
                             .foregroundStyle(.secondary)
                     }
                 }
-                Picker("反馈类型", selection: $kind) {
-                    ForEach(FeedbackKind.allCases) { feedbackKind in
-                        Text(feedbackKind.title).tag(feedbackKind)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .frame(width: 280)
+                FeedbackKindTabBar(selection: $kind)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(24)
