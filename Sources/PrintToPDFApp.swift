@@ -49,12 +49,17 @@ struct PrintToPDFApp: App {
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    private static let mainWindowTitle = "Print To PDF"
+
     private var statusItem: NSStatusItem?
+    private var mainWindow: NSWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
         setupStatusItem()
         DispatchQueue.main.async {
+            self.mainWindow = Self.findMainWindow(in: NSApp.windows)
+            self.mainWindow?.isReleasedWhenClosed = false
             if CommandLine.arguments.contains("--background") {
                 NSApp.windows.forEach { $0.close() }
             } else {
@@ -75,17 +80,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         item.button?.image = NSImage(systemSymbolName: "printer.fill", accessibilityDescription: "Print To PDF")
         item.button?.toolTip = L10n.string("status.open_app")
         item.button?.target = self
-        item.button?.action = #selector(showMainWindow)
+        item.button?.action = #selector(statusItemClicked)
         statusItem = item
     }
 
+    @objc private func statusItemClicked() {
+        DiagnosticLogger.record("status_item.clicked")
+        showMainWindow()
+    }
+
+    static func findMainWindow(in windows: [NSWindow]) -> NSWindow? {
+        windows.first { $0.title == mainWindowTitle }
+    }
+
     @objc func showMainWindow() {
-        NSApp.activate(ignoringOtherApps: true)
-        if let window = NSApp.windows.first(where: { $0.title == "Print To PDF" }) {
+        let window = mainWindow ?? Self.findMainWindow(in: NSApp.windows)
+        mainWindow = window
+        if let window {
             window.isReleasedWhenClosed = false
             window.canHide = false
+            if NSApp.isHidden { NSApp.unhide(nil) }
             window.makeKeyAndOrderFront(nil)
+            // Activation can be refused, so the window must also be ordered in front on its own.
+            window.orderFrontRegardless()
+        } else {
+            DiagnosticLogger.record("window.show_failed", details: ["window_count": String(NSApp.windows.count)])
         }
+        NSApp.activate(ignoringOtherApps: true)
     }
 }
 

@@ -83,6 +83,7 @@ enum FileArchiver {
 }
 
 enum ProductSelfTest {
+    @MainActor
     static func run() {
         do {
             let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -327,8 +328,17 @@ enum ProductSelfTest {
                 throw NSError(domain: "ProductSelfTest", code: 9)
             }
 
+            let candidate = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 20, height: 20), styleMask: [.titled], backing: .buffered, defer: false)
+            candidate.title = "Print To PDF"
+            let statusBarCandidate = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 20, height: 20), styleMask: [.titled], backing: .buffered, defer: false)
+            statusBarCandidate.title = "Item-0"
+            guard AppDelegate.findMainWindow(in: [statusBarCandidate, candidate]) === candidate,
+                  AppDelegate.findMainWindow(in: [statusBarCandidate]) == nil else {
+                throw NSError(domain: "ProductSelfTest", code: 25)
+            }
+
             try FileManager.default.removeItem(at: root)
-            print("PASS: app archive, daily quota, Pro unlock, byte preservation, collision handling, feedback template, privacy redaction, default output path, 19-language resource loading, multipage text, DOCX, rendered Markdown, paginated CSV tables, and original-size image conversion")
+            print("PASS: app archive, daily quota, Pro unlock, byte preservation, collision handling, feedback template, privacy redaction, default output path, 19-language resource loading, multipage text, DOCX, rendered Markdown, paginated CSV tables, original-size image conversion, and main window lookup")
         } catch {
             FileHandle.standardError.write(Data("SELF TEST FAILED: \(error)\n".utf8))
             Darwin.exit(1)
