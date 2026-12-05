@@ -6,9 +6,19 @@ import UserNotifications
 @MainActor
 final class AppModel: ObservableObject {
     static let shared = AppModel()
-    nonisolated static let printerName = "Print_To_PDF"
-    nonisolated static let spoolRoot = URL(fileURLWithPath: "/Users/Shared/Print To PDF", isDirectory: true)
-    nonisolated static var userSpoolURL: URL { spoolRoot.appendingPathComponent(NSUserName(), isDirectory: true) }
+    nonisolated static let printerName = PrinterRegistration.printerName
+    nonisolated static var supportDirectory: URL {
+        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support")
+        return base.appendingPathComponent("Print To PDF", isDirectory: true)
+    }
+    nonisolated static var pendingURL: URL {
+        supportDirectory.appendingPathComponent("Pending", isDirectory: true)
+    }
+    nonisolated static var legacySpoolURL: URL {
+        URL(fileURLWithPath: "/Users/Shared/Print To PDF", isDirectory: true)
+            .appendingPathComponent(NSUserName(), isDirectory: true)
+    }
     nonisolated static var defaultOutputFolder: URL {
         FileManager.default.homeDirectoryForCurrentUser
             .appendingPathComponent("Desktop", isDirectory: true)
@@ -26,8 +36,15 @@ final class AppModel: ObservableObject {
     @Published var documentConversionSucceeded = false
     @Published var documentConversionLimitReached = false
     @Published var showingMembership = false
+    @Published private(set) var printServerPort: UInt16?
 
     private let defaults = UserDefaults.standard
+    private let printServer = IPPPrintServer(
+        pendingDirectory: AppModel.pendingURL,
+        modelName: PrinterRegistration.displayName,
+        serverName: PrinterRegistration.displayName + "/" + AppInfo.shortVersion
+    )
+    private var printerQueue: PrinterQueue?
     nonisolated private let monitorQueue = DispatchQueue(label: "com.printtopdf.archiver")
     private var monitorSource: DispatchSourceFileSystemObject?
     private var monitorTimer: DispatchSourceTimer?
@@ -66,14 +83,29 @@ final class AppModel: ObservableObject {
         if launchAtLogin {
             try? LoginItemManager.setEnabled(true, bundleURL: Bundle.main.bundleURL)
         }
-        prepareSpool()
+        preparePending()
+        startPrintServer()
+        importLegacySpool()
         startMonitoring()
-        refreshPrinterStatus()
         scheduleProcessing()
+        refreshPrinterStatus()
         if outputFolder == nil {
             statusMessage = defaultFolderError ?? L10n.string("status.select_output")
         } else if statusMessage == L10n.string("status.preparing") {
-            statusMessage = L10n.string(printerInstalled ? "status.printer_ready" : "status.printer_missing")
+            statusMessage = Self.idleStatus(for: printerQueue)
+        }
+    }
+
+    private static func idleStatus(for queue: PrinterQueue?) -> String {
+        switch queue?.ownership {
+        case .current:
+            return L10n.string("status.printer_ready")
+        case .legacy:
+            return L10n.string("status.legacy_printer_detected")
+        case .foreign:
+            return L10n.string("status.printer_name_in_use")
+        case nil:
+            return L10n.string("status.printer_missing")
         }
     }
 
@@ -217,6 +249,10 @@ final class AppModel: ObservableObject {
         (NSApp.delegate as? AppDelegate)?.showMainWindow()
     }
 
+    func printJobEvents() -> [IPPPrintJobEvent] {
+        printServer.jobEvents()
+    }
+
     private func presentMembershipIfNeeded() {
         let today = Calendar.current.startOfDay(for: Date()).timeIntervalSince1970
         guard membershipPromptDay != today else { return }
@@ -238,10 +274,10 @@ final class AppModel: ObservableObject {
         guard panel.runModal() == .OK, let selected = panel.url else { return }
 
         let path = selected.standardizedFileURL.path
-        let spoolPath = Self.spoolRoot.standardizedFileURL.path
-        if path == spoolPath || path.hasPrefix(spoolPath + "/") {
-            statusMessage = L10n.string("status.output_inside_spool")
-            DiagnosticLogger.record("output_folder.rejected", details: ["reason": "inside_spool"])
+        let supportPath = Self.supportDirectory.standardizedFileURL.path
+        if path == supportPath || path.hasPrefix(supportPath + "/") {
+            statusMessage = L10n.string("status.output_inside_app_data")
+            DiagnosticLogger.record("output_folder.rejected", details: ["reason": "inside_app_data"])
             return
         }
         outputFolder = selected
@@ -269,28 +305,28 @@ final class AppModel: ObservableObject {
             statusMessage = L10n.string("status.select_before_install")
             return
         }
-        guard let script = Bundle.main.url(forResource: "install", withExtension: "sh"),
-              let backend = Bundle.main.url(forResource: "printtopdf", withExtension: nil),
-              let ppd = Bundle.main.url(forResource: "printtopdf", withExtension: "ppd"),
-              let icon = Bundle.main.url(forResource: "AppIcon", withExtension: "icns") else {
-            statusMessage = L10n.string("error.install_components")
-            DiagnosticLogger.record("printer.install.failed", details: ["reason": "missing_components"])
+        guard let port = printServerPort else {
+            statusMessage = L10n.string("status.preparing")
             return
+        }
+        guard printerQueue?.ownership != .foreign else {
+            statusMessage = L10n.string("status.printer_name_in_use")
+            DiagnosticLogger.record("printer.install.failed", details: ["reason": "printer_name_in_use"])
+            return
+        }
+        if printerQueue?.ownership == .legacy {
+            importLegacySpool()
         }
 
         isBusy = true
         statusMessage = L10n.string("status.installing")
         DiagnosticLogger.record("printer.install.started")
         DispatchQueue.global().async {
-            let result = Self.runAdministratorScript(
-                script: script,
-                arguments: [backend.path, ppd.path, icon.path, L10n.string("printer.location")]
-            )
+            let result = Self.registerQueue(port: port)
             DispatchQueue.main.async {
                 self.isBusy = false
+                self.refreshPrinterStatus()
                 if result.success {
-                    self.prepareSpool()
-                    self.printerInstalled = true
                     self.statusMessage = L10n.string("status.printer_ready")
                     DiagnosticLogger.record("printer.install.succeeded")
                     UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { granted, error in
@@ -300,35 +336,123 @@ final class AppModel: ObservableObject {
                         ])
                     }
                 } else {
-                    self.statusMessage = L10n.format("status.install_failed", result.message)
+                    self.statusMessage = Self.installFailureMessage(result.message)
                     DiagnosticLogger.record("printer.install.failed", details: ["message": result.message])
                 }
-                self.refreshPrinterStatus()
                 (NSApp.delegate as? AppDelegate)?.showMainWindow()
             }
         }
     }
 
+    /// Registers the queue with CUPS as the current user; no administrator password is needed.
+    private nonisolated static func registerQueue(port: UInt16) -> (success: Bool, message: String) {
+        do {
+            guard let template = Bundle.main.url(forResource: "printtopdf", withExtension: "ppd") else {
+                return (false, L10n.string("error.install_components"))
+            }
+            let iconPath = try PrinterRegistration.installPrinterIcon(bundle: .main, directory: AppModel.supportDirectory)
+            let ppd = try PrinterRegistration.writePPD(PrinterRegistration.renderPPD(
+                template: try String(contentsOf: template, encoding: .utf8),
+                iconPath: iconPath
+            ))
+            defer { try? FileManager.default.removeItem(at: ppd) }
+            let result = SystemCommand.run(
+                "/usr/sbin/lpadmin",
+                PrinterRegistration.installArguments(
+                    port: port, ppdPath: ppd.path, location: L10n.string("printer.location")
+                )
+            )
+            return (result.status == 0, result.output)
+        } catch {
+            return (false, error.localizedDescription)
+        }
+    }
+
+    private static func installFailureMessage(_ message: String) -> String {
+        var text = L10n.format("status.install_failed", message.isEmpty ? L10n.string("status.operation_incomplete") : message)
+        if !PrinterRegistration.currentUserIsAdmin() {
+            text += " " + L10n.string("status.install_needs_admin")
+        }
+        return text
+    }
+
     func uninstallPrinter() {
-        guard let script = Bundle.main.url(forResource: "uninstall", withExtension: "sh") else {
-            statusMessage = L10n.string("error.uninstall_components")
-            DiagnosticLogger.record("printer.uninstall.failed", details: ["reason": "missing_component"])
+        guard let ownership = printerQueue?.ownership else {
+            refreshPrinterStatus()
+            return
+        }
+        guard ownership != .foreign else {
+            statusMessage = L10n.string("status.printer_name_in_use")
             return
         }
         isBusy = true
         statusMessage = L10n.string("status.uninstalling")
         DiagnosticLogger.record("printer.uninstall.started")
         DispatchQueue.global().async {
-            let result = Self.runAdministratorScript(script: script, arguments: [])
+            let result = SystemCommand.run("/usr/sbin/lpadmin", PrinterRegistration.uninstallArguments)
+            let message = result.output.isEmpty ? L10n.string("status.operation_cancelled") : result.output
             DispatchQueue.main.async {
                 self.isBusy = false
-                self.printerInstalled = false
-                self.statusMessage = result.success
-                    ? L10n.string("status.uninstalled")
-                    : L10n.format("status.uninstall_failed", result.message)
-                DiagnosticLogger.record(result.success ? "printer.uninstall.succeeded" : "printer.uninstall.failed", details: ["message": result.message])
                 self.refreshPrinterStatus()
+                self.statusMessage = result.status == 0
+                    ? L10n.string("status.uninstalled")
+                    : L10n.format("status.uninstall_failed", message)
+                DiagnosticLogger.record(result.status == 0 ? "printer.uninstall.succeeded" : "printer.uninstall.failed", details: ["message": message])
                 (NSApp.delegate as? AppDelegate)?.showMainWindow()
+            }
+        }
+    }
+
+    private func startPrintServer() {
+        printServer.printerLocation = L10n.string("printer.location")
+        printServer.onPrintJob = { [weak self] job in
+            DiagnosticLogger.record("ipp.job.received", details: [
+                "job_id": String(job.jobID), "pdf_bytes": String(job.byteCount)
+            ])
+            self?.scheduleProcessing()
+        }
+        printServer.onReady = { [weak self] port in
+            DispatchQueue.main.async { self?.printServerDidStart(port: port) }
+        }
+        printServer.onFailure = { [weak self] message in
+            DispatchQueue.main.async {
+                DiagnosticLogger.record("ipp.server.failed", details: ["error": message])
+                self?.statusMessage = L10n.format("error.print_server", message)
+            }
+        }
+        let savedPort = defaults.integer(forKey: "PrintServerPort")
+        let preferredPort = savedPort > 0 && savedPort <= Int(UInt16.max) ? UInt16(savedPort) : IPPPrintServer.preferredPort
+        DiagnosticLogger.record("ipp.server.starting", details: ["preferred_port": String(preferredPort)])
+        printServer.start(preferredPort: preferredPort)
+    }
+
+    private func printServerDidStart(port: UInt16) {
+        printServerPort = port
+        defaults.set(Int(port), forKey: "PrintServerPort")
+        DiagnosticLogger.record("ipp.server.ready", details: ["port": String(port)])
+        refreshPrinterStatus()
+        reconcilePrinterQueue()
+    }
+
+    /// Keeps our queue pointed at the running server and resumes it after the app was closed.
+    private func reconcilePrinterQueue() {
+        guard let port = printServerPort, let queue = printerQueue, queue.ownership == .current else { return }
+        if queue.port == port {
+            guard queue.isPaused else { return }
+            DispatchQueue.global().async {
+                let result = SystemCommand.run("/usr/sbin/lpadmin", PrinterRegistration.resumeArguments)
+                DispatchQueue.main.async {
+                    self.refreshPrinterStatus()
+                    DiagnosticLogger.record(result.status == 0 ? "printer.resumed" : "printer.resume_failed", details: ["message": result.output])
+                }
+            }
+            return
+        }
+        DispatchQueue.global().async {
+            let result = Self.registerQueue(port: port)
+            DispatchQueue.main.async {
+                self.refreshPrinterStatus()
+                DiagnosticLogger.record(result.success ? "printer.repaired" : "printer.repair_failed", details: ["message": result.message])
             }
         }
     }
@@ -347,48 +471,58 @@ final class AppModel: ObservableObject {
     }
 
     func refreshPrinterStatus() {
-        let process = Process()
-        let pipe = Pipe()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/lpstat")
-        process.arguments = ["-v", Self.printerName]
-        process.standardOutput = pipe
-        process.standardError = Pipe()
-        do {
-            try process.run()
-            process.waitUntilExit()
-            let data = pipe.fileHandleForReading.readDataToEndOfFile()
-            let text = String(data: data, encoding: .utf8) ?? ""
-            let installed = process.terminationStatus == 0 && text.contains("printtopdf:")
-            if installed != printerInstalled {
-                DiagnosticLogger.record("printer.status.changed", details: ["installed": installed ? "yes" : "no"])
-            }
-            printerInstalled = installed
-        } catch {
-            printerInstalled = false
-            DiagnosticLogger.record("printer.status.failed", details: ["error": error.localizedDescription])
+        let detected = PrinterRegistration.detectQueue()
+        let installed = detected != nil && detected?.ownership != .foreign
+        if installed != printerInstalled {
+            DiagnosticLogger.record("printer.status.changed", details: ["installed": installed ? "yes" : "no"])
+        }
+        printerQueue = detected
+        printerInstalled = installed
+        if detected?.ownership == .legacy {
+            importLegacySpool()
         }
     }
 
-    private func prepareSpool() {
+    private func preparePending() {
         do {
-            try Self.prepareSpoolDirectory()
-            DiagnosticLogger.record("spool.ready")
+            try FileManager.default.createDirectory(at: Self.pendingURL, withIntermediateDirectories: true)
+            DiagnosticLogger.record("pending.ready")
         } catch {
-            statusMessage = L10n.format("error.prepare_spool", error.localizedDescription)
-            DiagnosticLogger.record("spool.failed", details: ["error": error.localizedDescription])
+            statusMessage = L10n.format("error.prepare_pending", error.localizedDescription)
+            DiagnosticLogger.record("pending.failed", details: ["error": error.localizedDescription])
         }
     }
 
-    private nonisolated static func prepareSpoolDirectory() throws {
+    /// Versions before 1.3 handed PDFs over through a shared directory that the root backend wrote to.
+    private func importLegacySpool() {
         let manager = FileManager.default
-        try manager.createDirectory(at: userSpoolURL, withIntermediateDirectories: true)
-        try manager.setAttributes([.posixPermissions: 0o777], ofItemAtPath: userSpoolURL.path)
+        guard let files = try? manager.contentsOfDirectory(
+            at: Self.legacySpoolURL,
+            includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey],
+            options: [.skipsHiddenFiles]
+        ) else { return }
+        var moved = 0
+        for source in files where source.pathExtension.lowercased() == "pdf" {
+            let values = try? source.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+            guard values?.isRegularFile == true, values?.isSymbolicLink != true else { continue }
+            do {
+                try manager.createDirectory(at: Self.pendingURL, withIntermediateDirectories: true)
+                try manager.moveItem(at: source, to: FileArchiver.uniqueDestination(for: source, in: Self.pendingURL))
+                moved += 1
+            } catch {
+                DiagnosticLogger.record("legacy_spool.move_failed", details: ["error": error.localizedDescription])
+            }
+        }
+        if moved > 0 {
+            DiagnosticLogger.record("legacy_spool.imported", details: ["moved": String(moved)])
+            scheduleProcessing()
+        }
     }
 
     private func startMonitoring() {
-        directoryDescriptor = Darwin.open(Self.userSpoolURL.path, O_EVTONLY)
+        directoryDescriptor = Darwin.open(Self.pendingURL.path, O_EVTONLY)
         guard directoryDescriptor >= 0 else {
-            DiagnosticLogger.record("spool.monitor.failed", details: ["errno": String(errno)])
+            DiagnosticLogger.record("pending.monitor.failed", details: ["errno": String(errno)])
             return
         }
 
@@ -407,17 +541,17 @@ final class AppModel: ObservableObject {
         timer.setEventHandler { [weak self] in self?.scheduleProcessing() }
         monitorTimer = timer
         timer.resume()
-        DiagnosticLogger.record("spool.monitor.started")
+        DiagnosticLogger.record("pending.monitor.started")
     }
 
     nonisolated func scheduleProcessing() {
-        monitorQueue.async { self.processSpool() }
+        monitorQueue.async { self.processPending() }
     }
 
-    nonisolated func processSpool() {
+    nonisolated func processPending() {
         guard let path = UserDefaults.standard.string(forKey: "OutputFolder"), !path.isEmpty else { return }
         let result = FileArchiver.archivePDFs(
-            spool: Self.userSpoolURL,
+            spool: Self.pendingURL,
             destination: URL(fileURLWithPath: path, isDirectory: true),
             quota: .shared
         )
@@ -500,33 +634,6 @@ final class AppModel: ObservableObject {
             if let error {
                 DiagnosticLogger.record("notification.failed", details: ["error": error.localizedDescription])
             }
-        }
-    }
-
-    private nonisolated static func runAdministratorScript(script: URL, arguments: [String]) -> (success: Bool, message: String) {
-        func quoted(_ value: String) -> String {
-            "\"" + value.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"") + "\""
-        }
-        var command = "\"/bin/sh \" & quoted form of \(quoted(script.path))"
-        for argument in arguments {
-            command += " & \" \" & quoted form of \(quoted(argument))"
-        }
-        let appleScript = "do shell script " + command + " with administrator privileges"
-
-        let process = Process()
-        let output = Pipe()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
-        process.arguments = ["-e", appleScript]
-        process.standardOutput = output
-        process.standardError = output
-        do {
-            try process.run()
-            process.waitUntilExit()
-            let data = output.fileHandleForReading.readDataToEndOfFile()
-            let message = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-            return (process.terminationStatus == 0, message.isEmpty ? L10n.string("status.operation_cancelled") : message)
-        } catch {
-            return (false, error.localizedDescription)
         }
     }
 }

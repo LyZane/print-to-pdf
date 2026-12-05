@@ -337,10 +337,17 @@ enum ProductSelfTest {
                 throw NSError(domain: "ProductSelfTest", code: 25)
             }
 
+            try verifyPrinterRegistration()
+            try verifyPrintServer(root: root)
+
             try FileManager.default.removeItem(at: root)
-            print("PASS: app archive, daily quota, Pro unlock, byte preservation, collision handling, feedback template, privacy redaction, default output path, 19-language resource loading, multipage text, DOCX, rendered Markdown, paginated CSV tables, original-size image conversion, and main window lookup")
+            print("PASS: app archive, daily quota, Pro unlock, byte preservation, collision handling, feedback template, privacy redaction, default output path, 19-language resource loading, multipage text, DOCX, rendered Markdown, paginated CSV tables, original-size image conversion, main window lookup, printer registration parsing, and the IPP print server")
         } catch {
-            FileHandle.standardError.write(Data("SELF TEST FAILED: \(error)\n".utf8))
+            let failure = error as NSError
+            let details = failure.userInfo.sorted { $0.key < $1.key }
+                .map { $0.key + "=" + String(describing: $0.value) }
+                .joined(separator: " ")
+            FileHandle.standardError.write(Data(("SELF TEST FAILED: " + failure.description + " " + details + String(Character(UnicodeScalar(UInt8(10))))).utf8))
             Darwin.exit(1)
         }
     }

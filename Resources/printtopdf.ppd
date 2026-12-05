@@ -18,8 +18,9 @@
 *LandscapeOrientation: Plus90
 *TTRasterizer: Type42
 *cupsFilter: "application/pdf 0 gziptoany"
+*cupsFilter: "application/vnd.cups-pdf 0 -"
 *1284DeviceID: "CMD:PDF;"
-*APPrinterIconPath: "/Library/Printers/Icons/Print To PDF.icns"
+*APPrinterIconPath: "@PRINT_TO_PDF_PRINTER_ICON@"
 *cupsBackSide: "Normal"
 *OpenUI *PageSize/Media Size: PickOne
 *OrderDependency: 10 AnySetup *PageSize

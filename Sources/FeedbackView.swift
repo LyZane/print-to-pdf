@@ -146,11 +146,15 @@ struct FeedbackView: View {
             let outputFolder = model.outputFolder
             let launchAtLogin = model.launchAtLogin
             let printerInstalled = model.printerInstalled
+            let printServerPort = model.printServerPort
+            let jobEvents = model.printJobEvents()
             let report = await Task.detached(priority: .utility) {
                 DiagnosticReporter.generate(
                     outputFolder: outputFolder,
                     launchAtLogin: launchAtLogin,
-                    printerInstalled: printerInstalled
+                    printerInstalled: printerInstalled,
+                    printServerPort: printServerPort,
+                    jobEvents: jobEvents
                 )
             }.value
             diagnosticReport = report

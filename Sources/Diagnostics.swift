@@ -40,7 +40,6 @@ enum DiagnosticLogger {
         var result = text
         let home = FileManager.default.homeDirectoryForCurrentUser.path
         let replacements = [
-            AppModel.spoolRoot.path: L10n.string("diagnostic.redacted_spool"),
             home: L10n.string("diagnostic.redacted_home"),
             NSUserName(): L10n.string("diagnostic.redacted_username")
         ]
@@ -86,7 +85,13 @@ enum DiagnosticLogger {
 }
 
 enum DiagnosticReporter {
-    static func generate(outputFolder: URL?, launchAtLogin: Bool, printerInstalled: Bool) -> String {
+    static func generate(
+        outputFolder: URL?,
+        launchAtLogin: Bool,
+        printerInstalled: Bool,
+        printServerPort: UInt16?,
+        jobEvents: [IPPPrintJobEvent]
+    ) -> String {
         let manager = FileManager.default
         let unknown = L10n.string("app.unknown")
         let yes = L10n.string("diagnostic.yes")
@@ -94,9 +99,10 @@ enum DiagnosticReporter {
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? unknown
         let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? unknown
         let bundleID = Bundle.main.bundleIdentifier ?? unknown
-        let spool = AppModel.userSpoolURL
-        let pendingCount = (try? manager.contentsOfDirectory(at: spool, includingPropertiesForKeys: nil)
+        let pending = AppModel.pendingURL
+        let pendingCount = (try? manager.contentsOfDirectory(at: pending, includingPropertiesForKeys: nil)
             .filter { $0.pathExtension.lowercased() == "pdf" }.count) ?? 0
+        let printServerAddress = printServerPort.map { "127.0.0.1:" + String($0) } ?? L10n.string("diagnostic.off")
         let outputState = outputFolder.map {
             L10n.format(
                 "diagnostic.output_state", manager.fileExists(atPath: $0.path) ? yes : no,
@@ -124,13 +130,13 @@ enum DiagnosticReporter {
         [\(L10n.string("diagnostic.file_handoff"))]
         \(L10n.format("diagnostic.output_folder", outputState))
         \(L10n.format(
-            "diagnostic.spool_state", manager.fileExists(atPath: spool.path) ? yes : no,
-            manager.isReadableFile(atPath: spool.path) ? yes : no,
-            manager.isWritableFile(atPath: spool.path) ? yes : no
+            "diagnostic.pending_state", manager.fileExists(atPath: pending.path) ? yes : no,
+            manager.isReadableFile(atPath: pending.path) ? yes : no,
+            manager.isWritableFile(atPath: pending.path) ? yes : no
         ))
         \(L10n.format("diagnostic.pending_pdfs", pendingCount))
         \(L10n.format("diagnostic.ui_printer_status", L10n.string(printerInstalled ? "diagnostic.installed" : "diagnostic.not_installed")))
-        \(L10n.format("diagnostic.system_backend", fileDescription("/usr/libexec/cups/backend/printtopdf")))
+        \(L10n.format("diagnostic.print_server", printServerAddress))
         """)
 
         let commands: [(String, String, [String])] = [
@@ -146,67 +152,18 @@ enum DiagnosticReporter {
             sections.append("[\(title)]\n\(L10n.format("diagnostic.exit_code", result.status))\n\(output.isEmpty ? L10n.string("diagnostic.no_output") : output)")
         }
 
-        sections.append("[\(L10n.string("diagnostic.recent_backend_events"))]\n\(backendEvents())")
+        sections.append("[\(L10n.string("diagnostic.recent_print_jobs"))]\n\(printJobText(jobEvents))")
         sections.append("[\(L10n.string("diagnostic.recent_app_logs"))]\n\(DiagnosticLogger.recentText())")
         return sections.joined(separator: "\n\n")
     }
 
-    private static func backendEvents() -> String {
-        let manager = FileManager.default
-        guard let files = try? manager.contentsOfDirectory(
-            at: AppModel.userSpoolURL,
-            includingPropertiesForKeys: [.isRegularFileKey, .contentModificationDateKey],
-            options: []
-        ) else { return L10n.string("diagnostic.backend_directory_unreadable") }
-
-        let events = files.filter {
-            $0.lastPathComponent.hasPrefix(".printtopdf-diagnostic-") && $0.lastPathComponent.hasSuffix(".log")
-        }.sorted {
-            let left = (try? $0.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
-            let right = (try? $1.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
-            return left > right
-        }
-
-        if events.count > 30 {
-            for url in events.dropFirst(30) { try? manager.removeItem(at: url) }
-        }
-        let retained = Array(events.prefix(30))
-        let expiration = Date().addingTimeInterval(-30 * 24 * 60 * 60)
-        var texts: [String] = []
-        for url in retained {
-            let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .contentModificationDateKey])
-            guard values?.isRegularFile == true else { continue }
-            if let modified = values?.contentModificationDate, modified < expiration {
-                try? manager.removeItem(at: url)
-                continue
-            }
-            let descriptor = url.withUnsafeFileSystemRepresentation { pointer -> Int32 in
-                guard let pointer else { return -1 }
-                return Darwin.open(pointer, O_RDONLY | O_NOFOLLOW)
-            }
-            guard descriptor >= 0 else { continue }
-            let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
-            let data = (try? handle.read(upToCount: 16 * 1024)) ?? Data()
-            let text = String(decoding: data, as: UTF8.self)
-            texts.append("--- \(url.lastPathComponent) ---\n\(DiagnosticLogger.redact(text))")
-        }
-        return texts.isEmpty ? L10n.string("diagnostic.no_backend_events") : texts.joined(separator: "\n\n")
-    }
-
-    private static func fileDescription(_ path: String) -> String {
-        let manager = FileManager.default
-        guard manager.fileExists(atPath: path) else { return L10n.string("diagnostic.missing") }
-        guard let attributes = try? manager.attributesOfItem(atPath: path) else {
-            return L10n.string("diagnostic.attributes_unreadable")
-        }
-        let permissions = (attributes[.posixPermissions] as? NSNumber)?.intValue ?? 0
-        let unknown = L10n.string("app.unknown")
-        let owner = attributes[.ownerAccountName] as? String ?? unknown
-        let group = attributes[.groupOwnerAccountName] as? String ?? unknown
-        return L10n.format(
-            "diagnostic.file_state", String(permissions, radix: 8), "\(owner):\(group)",
-            manager.isExecutableFile(atPath: path) ? L10n.string("diagnostic.yes") : L10n.string("diagnostic.no")
-        )
+    private static func printJobText(_ events: [IPPPrintJobEvent]) -> String {
+        guard !events.isEmpty else { return L10n.string("diagnostic.no_print_jobs") }
+        let formatter = ISO8601DateFormatter()
+        return events.map { event in
+            formatter.string(from: event.timestamp) + " | job_id=" + String(event.jobID)
+                + " | result=" + event.result + " | pdf_bytes=" + String(event.byteCount)
+        }.joined(separator: "\n")
     }
 
     private static func hardwareModel() -> String {

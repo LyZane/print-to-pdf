@@ -40,13 +40,9 @@ chmod 0755 "$APP_DIR/Contents/MacOS/$EXECUTABLE_NAME"
 
 cp "$PROJECT_DIR/Info.plist" "$APP_DIR/Contents/Info.plist"
 cp "$PROJECT_DIR/Resources/AppIcon.icns" "$APP_DIR/Contents/Resources/AppIcon.icns"
-cp "$PROJECT_DIR/Resources/printtopdf" "$APP_DIR/Contents/Resources/printtopdf"
 cp "$PROJECT_DIR/Resources/printtopdf.ppd" "$APP_DIR/Contents/Resources/printtopdf.ppd"
-cp "$PROJECT_DIR/Resources/install.sh" "$APP_DIR/Contents/Resources/install.sh"
-cp "$PROJECT_DIR/Resources/uninstall.sh" "$APP_DIR/Contents/Resources/uninstall.sh"
 "$PYTHON" "$PROJECT_DIR/Resources/compile_localizations.py" \
     "$PROJECT_DIR/Resources/Localizations.json" "$APP_DIR/Contents/Resources"
-chmod 0755 "$APP_DIR/Contents/Resources/printtopdf" "$APP_DIR/Contents/Resources/install.sh" "$APP_DIR/Contents/Resources/uninstall.sh"
 chmod 0644 "$APP_DIR/Contents/Resources/printtopdf.ppd"
 
 codesign --force --deep --sign - "$APP_DIR" >/dev/null
@@ -54,6 +50,6 @@ codesign --verify --deep --strict "$APP_DIR"
 plutil -lint "$APP_DIR/Contents/Info.plist"
 lipo -info "$APP_DIR/Contents/MacOS/$EXECUTABLE_NAME"
 "$APP_DIR/Contents/MacOS/$EXECUTABLE_NAME" --self-test
-"$PYTHON" "$PROJECT_DIR/Tests/test_backend.py"
+"$PYTHON" "$PROJECT_DIR/Tests/test_printer.py"
 
 printf 'Built and tested: %s\n' "$APP_DIR"
